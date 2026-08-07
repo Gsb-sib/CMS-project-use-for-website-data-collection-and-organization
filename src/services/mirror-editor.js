@@ -315,6 +315,8 @@ function enhanceStaticMirrorInteractions($) {
   const existingScript = $(`script[${STATIC_INTERACTION_ATTRIBUTE}]`).first();
   if (existingScript.length && existingScript.text().includes('prepareCommerceFeedTabs')) return false;
   if (existingScript.length) existingScript.remove();
+  const carouselRootSelector = '.wb-slider,.ewb-slider,.ZenCarousel-wrap,.swiper,.swiper-container,.slick-slider,.carousel';
+  const carouselSlideSelector = '.wb-slider-ctag,.ewb-slider-ctag,.ZenCarousel-body-dataType-content,.swiper-slide,.slick-slide,.carousel-item';
   const hasInteractiveWidgets = [
     '.home-popup',
     '.popup',
@@ -325,6 +327,7 @@ function enhanceStaticMirrorInteractions($) {
     '.ewb-slider',
     '.ZenCarousel-wrap',
     '.swiper',
+    '.swiper-container',
     '.slick-slider',
     '.carousel',
     '[data-cms-commerce-category-flyout]',
@@ -335,12 +338,18 @@ function enhanceStaticMirrorInteractions($) {
   ].some((selector) => $(selector).length > 0);
   if (!hasInteractiveWidgets) return false;
 
+  // 静态预览不能依赖源站的轮播脚本；预先显示首张，避免脚本被限制时首屏完全空白。
+  $(carouselRootSelector).each((_, root) => {
+    const slides = $(root).find(carouselSlideSelector);
+    if (slides.length) slides.removeClass('cms-mirror-active-slide').first().addClass('cms-mirror-active-slide');
+  });
+
   $('head').append(`<style ${STATIC_INTERACTION_ATTRIBUTE}>
 .wb-marquee,.ewb-marquee{overflow:hidden!important;position:relative!important}
 .wb-marquee-items,.ewb-marquee-items{display:flex!important;flex-wrap:nowrap!important;align-items:stretch!important;width:max-content!important;min-width:100%;padding:0!important;margin:0!important;list-style:none!important;animation:cmsMirrorMarquee 32s linear infinite}
 .wb-marquee:hover .wb-marquee-items,.ewb-marquee:hover .ewb-marquee-items{animation-play-state:paused}
 .wb-marquee-items>li,.ewb-marquee-items>li{float:none!important;position:relative!important;left:auto!important;top:auto!important;display:block!important;flex:0 0 auto!important;margin-right:16px!important}
-.wb-slider,.ewb-slider,.ZenCarousel-wrap,.swiper,.slick-slider,.carousel{position:relative!important;overflow:hidden}
+.wb-slider,.ewb-slider,.ZenCarousel-wrap,.swiper,.swiper-container,.slick-slider,.carousel{position:relative!important;overflow:hidden}
 .carousel:has(.carousel_banner_box),.carousel .carousel_wrap,.carousel .carousel_banner_box{overflow:visible!important}
 .carousel .carousel_banner_box li{transition:left .55s ease,top .55s ease,width .55s ease,height .55s ease,opacity .55s ease,transform .55s ease!important}
 .carousel .paging_list span{cursor:pointer!important}
@@ -409,7 +418,7 @@ function enhanceStaticMirrorInteractions($) {
     show(0);
     setInterval(function(){ show((index + 1) % slides.length); }, 3500);
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.wb-slider,.ewb-slider,.ZenCarousel-wrap,.swiper,.slick-slider,.carousel'), activateSlides);
+  Array.prototype.forEach.call(document.querySelectorAll('.wb-slider,.ewb-slider,.ZenCarousel-wrap,.swiper,.swiper-container,.slick-slider,.carousel'), activateSlides);
 
   function prepareStackedCarousel(box){
     if (!box || box.dataset.cmsMirrorStackedReady) return;

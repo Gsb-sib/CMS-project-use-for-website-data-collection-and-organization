@@ -1617,6 +1617,23 @@ test('static mirror rendering preserves commerce carousel and product card layou
   assert.match(snapshot, /\.ProductFeeds-wrap \.feeds-grid-cell\{overflow:hidden!important\}/);
 });
 
+test('static mirror rendering keeps legacy Swiper container banners visible before scripts run', () => {
+  const snapshot = createMirrorSnapshot(`<!doctype html><html><head></head><body>
+    <div class="swiper-container">
+      <div class="swiper-wrapper">
+        <div class="swiper-slide"><div class="banner-bg">First banner</div></div>
+        <div class="swiper-slide"><div class="banner-bg">Second banner</div></div>
+      </div>
+    </div>
+  </body></html>`, 'https://www.vins.com.cn/');
+  const $ = cheerio.load(snapshot);
+
+  assert.equal($('.swiper-container .swiper-slide.cms-mirror-active-slide').length, 1);
+  assert.equal($('.swiper-container .swiper-slide').first().hasClass('cms-mirror-active-slide'), true);
+  assert.match(snapshot, /\.swiper,\.swiper-container,\.slick-slider/);
+  assert.match(snapshot, /querySelectorAll\('\.wb-slider,\.ewb-slider,\.ZenCarousel-wrap,\.swiper,\.swiper-container,\.slick-slider,\.carousel'\)/);
+});
+
 test('static mirror rendering restores stacked carousel controls and motion', () => {
   const snapshot = createMirrorSnapshot(`<!doctype html><html><head></head><body>
     <div class="carousel">
