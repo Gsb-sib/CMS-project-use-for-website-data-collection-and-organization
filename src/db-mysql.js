@@ -12,6 +12,9 @@ let initializing;
 let closing;
 const transactionContext = new AsyncLocalStorage();
 const DATE_FIELDS = new Set(['publishedAt', 'createdAt', 'updatedAt', 'appliedAt']);
+const DEFAULT_SITE_ASSIGNED_USERNAMES = DEMO_ACCOUNTS
+  .filter((account) => account.role === 'site_admin' || account.role === 'editor')
+  .map((account) => account.username);
 
 const TABLES = {
   sites: {
@@ -498,6 +501,13 @@ async function seed() {
     await repositories.templates.create({ siteId: site.id, homeTemplate: defaults.homeTemplate || '<h1>{{site.name}}</h1>', contentTemplate: defaults.contentTemplate || '<h1>{{content.title}}</h1>' });
     await repositories.contents.create({ siteId: site.id, categoryId: category.id, title: '欢迎使用 CMS', slug: 'welcome', summary: '系统已经准备就绪。', bodyHtml: '<p>您可以开始创建内容。</p>', status: 'published', publishedAt: new Date() });
   });
+  const defaultSite = await repositories.sites.getBySlug('demo');
+  if (defaultSite) {
+    await (await executor()).execute(
+      `UPDATE users SET site_id = ? WHERE site_id IS NULL AND username IN (${DEFAULT_SITE_ASSIGNED_USERNAMES.map(() => '?').join(', ')})`,
+      [defaultSite.id, ...DEFAULT_SITE_ASSIGNED_USERNAMES],
+    );
+  }
 }
 
 async function initDatabase(options = {}) {

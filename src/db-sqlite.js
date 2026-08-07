@@ -4,6 +4,9 @@ const { hashPassword } = require('./services/passwords');
 const { DEMO_ACCOUNTS, normalizeRole } = require('./services/users');
 
 let database;
+const DEFAULT_SITE_ASSIGNED_USERNAMES = DEMO_ACCOUNTS
+  .filter((account) => account.role === 'site_admin' || account.role === 'editor')
+  .map((account) => account.username);
 
 const LEGACY_HOME_TEMPLATE = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>{{site.name}}</title><body><h1>{{site.name}}</h1>{{#each contents}}<article><a href="{{url}}">{{title}}</a></article>{{/each}}</body></html>';
 const LEGACY_CONTENT_TEMPLATE = '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>{{content.title}} - {{site.name}}</title><body><a href="/">{{site.name}}</a><h1>{{content.title}}</h1>{{{content.bodyHtml}}}</body></html>';
@@ -663,6 +666,9 @@ function seed(db) {
     status: 'published',
     publishedAt: new Date().toISOString(),
   });
+  database.prepare(
+    `UPDATE users SET site_id = ? WHERE site_id IS NULL AND username IN (${DEFAULT_SITE_ASSIGNED_USERNAMES.map(() => '?').join(', ')})`,
+  ).run(site.id, ...DEFAULT_SITE_ASSIGNED_USERNAMES);
 }
 
 function initDatabase(options = {}) {
