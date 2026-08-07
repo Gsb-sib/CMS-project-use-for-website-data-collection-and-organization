@@ -1073,26 +1073,3 @@ th { font-weight: 620; text-transform: none; letter-spacing: .015em; }
 .import-progress-track span {
   background: linear-gradient(90deg, var(--color-primary-700), var(--color-accent-500));
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-ink: oklch(92% 0.008 210);
-    --color-muted: oklch(72% 0.012 210);
-    --color-subtle: oklch(61% 0.012 210);
-    --color-surface: oklch(22% 0.012 210);
-    --color-surface-raised: oklch(25% 0.012 210);
-    --color-canvas: oklch(17% 0.011 210);
-    --color-canvas-strong: oklch(28% 0.012 210);
-    --color-line: oklch(36% 0.012 210);
-    --color-line-strong: oklch(46% 0.014 210);
-    --color-primary-soft: oklch(28% 0.032 178);
-    --shadow: 0 1px 1px oklch(0% 0 0 / .16), 0 16px 40px oklch(0% 0 0 / .32);
-    --shadow-soft: 0 1px 1px oklch(0% 0 0 / .12), 0 8px 22px oklch(0% 0 0 / .24);
-  }
-  body { background: linear-gradient(180deg, oklch(20% 0.012 210), var(--color-canvas) 22rem); }
-  .topbar, .main-nav { background: oklch(21% 0.012 210 / .82); }
-  .panel-heading, .button-secondary { background: linear-gradient(180deg, oklch(28% 0.012 210), oklch(24% 0.012 210)); }
-  .field input, .field select, .field textarea, .button-quiet { background: oklch(22% 0.012 210); color: var(--color-ink); }
-  tbody tr:nth-child(even) { background: oklch(23% 0.01 210 / .56); }
-  tbody tr:hover { background: oklch(29% 0.026 178); }
-}

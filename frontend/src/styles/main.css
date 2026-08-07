@@ -195,25 +195,6 @@ button, input, select, textarea { font: inherit; }
   box-shadow: inset 0 1px 0 oklch(100% 0 0 / .78), 0 0 0 1px oklch(18% 0.018 210 / .035), var(--app-shadow-soft);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --app-ink: oklch(92% 0.008 210);
-    --app-muted: oklch(72% 0.012 210);
-    --app-subtle: oklch(61% 0.012 210);
-    --app-paper: oklch(25% 0.012 210);
-    --app-surface: oklch(22% 0.012 210);
-    --app-canvas: oklch(17% 0.011 210);
-    --app-line: oklch(36% 0.012 210);
-    --app-line-strong: oklch(46% 0.014 210);
-    --app-primary-50: oklch(28% 0.032 178);
-    --app-shadow: 0 1px 1px oklch(0% 0 0 / .16), 0 16px 40px oklch(0% 0 0 / .32);
-    --app-shadow-soft: 0 1px 1px oklch(0% 0 0 / .12), 0 8px 22px oklch(0% 0 0 / .24);
-  }
-  body { background: linear-gradient(180deg, oklch(20% 0.012 210), var(--app-canvas) 22rem); }
-  .admin-aside, .admin-header { background: oklch(21% 0.012 210 / .82); }
-  .el-table .el-table__row:nth-child(even) { background: oklch(23% 0.01 210 / .56); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
