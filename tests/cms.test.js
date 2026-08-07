@@ -1061,6 +1061,29 @@ test('mirror preview restores a missing top area from the homepage snapshot with
   assert.equal($('head link[rel~="stylesheet"]').length, 2);
 });
 
+test('mirror preview uses another mirrored page when the homepage has no usable top area', () => {
+  const homepage = `<!doctype html><html><head></head><body>
+    <main><h1>主页内容</h1><p>主页正文必须保留</p></main>
+  </body></html>`;
+  const detail = `<!doctype html><html><head>
+    <link rel="stylesheet" href="https://example.test/css/header.css">
+  </head><body>
+    <div class="site-shell">
+      <a href="/"><img src="https://example.test/logo.png" alt="logo"></a>
+      <a href="/solutions">解决方案</a>
+      <a href="/about">关于我们</a>
+    </div>
+    <main><h1>详情内容</h1></main>
+  </body></html>`;
+
+  const restored = restoreMirrorTopHtml(homepage, [homepage, detail]);
+  const $ = cheerio.load(restored);
+  assert.equal($('.site-shell img').attr('src'), 'https://example.test/logo.png');
+  assert.equal($('.site-shell').next('main').length, 1);
+  assert.match($('main').text(), /主页正文必须保留/);
+  assert.equal($('head link[rel~="stylesheet"]').length, 1);
+});
+
 test('mirror snapshots and localized output remove explicit private-network media URLs', async () => {
   const snapshot = createMirrorSnapshot(`<!doctype html><html><head>
     <link rel="stylesheet" href="http://127.0.0.1/private.css">

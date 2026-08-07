@@ -187,13 +187,35 @@ function isMirrorTopElement($, element) {
     .test(`${id} ${className}`);
 }
 
+function isUsableMirrorTopElement($, element) {
+  const node = $(element);
+  if (node.find('[data-cms-block-id],[data-cms-block-type]').length) return false;
+  const links = node.find('a').length;
+  const hasBrandAsset = node.find('img,svg').length > 0;
+  const tagName = String(element?.name || '').toLowerCase();
+  return tagName !== 'nav' || links >= 2 || hasBrandAsset;
+}
+
 function mirrorTopCandidates($) {
   const body = $('body').first();
   if (!body.length) return [];
-  const directChildren = body.children().filter((_, element) => isMirrorTopElement($, element)).toArray();
+  const bodyChildren = body.children().toArray();
+  const directChildren = bodyChildren.filter((element) => (
+    isMirrorTopElement($, element) && isUsableMirrorTopElement($, element)
+  ));
   if (directChildren.length) return directChildren;
-  return body.find('header,nav,[role="banner"],[id],[class]')
-    .filter((_, element) => isMirrorTopElement($, element))
+  const structuralChildren = bodyChildren.filter((element, index) => {
+    if (index > 2) return false;
+    const node = $(element);
+    if (node.is('main,article,section')) return false;
+    const links = node.find('a').length;
+    const hasBrandAsset = node.find('img,svg').length > 0;
+    const textLength = node.text().replace(/\s+/g, ' ').trim().length;
+    return hasBrandAsset && links >= 2 && textLength < 1200;
+  });
+  if (structuralChildren.length) return structuralChildren;
+  return body.find('header,nav,[role="banner"],[role="navigation"],[id],[class]')
+    .filter((_, element) => isMirrorTopElement($, element) && isUsableMirrorTopElement($, element))
     .filter((_, element) => $(element).parentsUntil('body').filter((__, parent) => isMirrorTopElement($, parent)).length === 0)
     .toArray();
 }
@@ -216,7 +238,19 @@ function mirrorTopIdentity($, element) {
     .filter(Boolean)
     .join('.');
   if (className) return `class:${className.toLowerCase()}`;
-  return `tag:${tagName}`;
+  const links = $(element).find('a[href]')
+    .toArray()
+    .map((link) => String($(link).attr('href') || '').trim().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .slice(0, 8)
+    .join('|');
+  const assets = $(element).find('img[src],svg')
+    .toArray()
+    .map((asset) => String($(asset).attr('src') || '').trim().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .slice(0, 3)
+    .join('|');
+  return `anonymous:${tagName}:${links}:${assets}`;
 }
 
 function copyMissingMirrorHeadStyles($target, $source) {
@@ -238,17 +272,46 @@ function copyMissingMirrorHeadStyles($target, $source) {
 }
 
 function restoreMirrorTopHtml(html, homepageHtml) {
-  const sourceHtml = String(homepageHtml || '').trim();
   const targetHtml = String(html || '');
-  if (!sourceHtml || !targetHtml || sourceHtml === targetHtml) return targetHtml;
+  const sourceHtmls = (Array.isArray(homepageHtml) ? homepageHtml : [homepageHtml])
+    .map((source) => String(source || '').trim())
+    .filter(Boolean);
+  if (!sourceHtmls.length || !targetHtml) return targetHtml;
 
-  const $source = cheerio.load(sourceHtml);
   const $target = cheerio.load(targetHtml);
-  const sourceCandidates = mirrorTopCandidates($source);
   const targetBody = $target('body').first();
-  if (!sourceCandidates.length || !targetBody.length) return targetHtml;
+  if (!targetBody.length) return targetHtml;
 
   const targetCandidates = mirrorTopCandidates($target);
+  const targetHasVisibleTop = targetCandidates.some((element) => hasVisibleMirrorTopMarkup($target, element));
+  const sourceDocuments = sourceHtmls.map((sourceHtml) => ({
+    document: cheerio.load(sourceHtml),
+    html: sourceHtml,
+  }));
+  const primarySource = sourceDocuments[0];
+  let sourceDocumentsToUse = [primarySource];
+  const primaryCandidates = mirrorTopCandidates(primarySource.document);
+  const primaryHasVisibleTop = primaryCandidates.some((element) => (
+    hasVisibleMirrorTopMarkup(primarySource.document, element)
+  ));
+  if (!primaryHasVisibleTop && !targetHasVisibleTop) {
+    const fallbackSource = sourceDocuments.slice(1).find(({ document }) => (
+      mirrorTopCandidates(document).some((element) => hasVisibleMirrorTopMarkup(document, element))
+    ));
+    if (fallbackSource) sourceDocumentsToUse.push(fallbackSource);
+  }
+  const sourceCandidateIdentities = new Set();
+  const sourceCandidates = sourceDocumentsToUse.flatMap(({ document }) => (
+    mirrorTopCandidates(document)
+      .map((element) => ({ document, element, identity: mirrorTopIdentity(document, element) }))
+      .filter(({ identity }) => {
+        if (sourceCandidateIdentities.has(identity)) return false;
+        sourceCandidateIdentities.add(identity);
+        return true;
+      })
+  ));
+  if (!sourceCandidates.length) return targetHtml;
+
   const targetByIdentity = new Map();
   for (const element of targetCandidates) {
     const identity = mirrorTopIdentity($target, element);
@@ -261,18 +324,18 @@ function restoreMirrorTopHtml(html, homepageHtml) {
     return currentTop ? $target(currentTop) : targetBody.children().first();
   };
 
-  for (const sourceElement of sourceCandidates) {
-    const identity = mirrorTopIdentity($source, sourceElement);
+  for (const { document, element: sourceElement, identity } of sourceCandidates) {
     const targetElement = targetByIdentity.get(identity);
     if (targetElement) {
       if (!hasVisibleMirrorTopMarkup($target, targetElement)
-        && hasVisibleMirrorTopMarkup($source, sourceElement)) {
-        $target(targetElement).html($source(sourceElement).html() || '');
+        && hasVisibleMirrorTopMarkup(document, sourceElement)) {
+        $target(targetElement).html(document(sourceElement).html() || '');
         changed = true;
       }
       continue;
     }
-    const clone = $source(sourceElement).clone();
+    if (!hasVisibleMirrorTopMarkup(document, sourceElement)) continue;
+    const clone = document(sourceElement).clone();
     const anchor = insertionAnchor();
     if (anchor.length) anchor.before(clone);
     else targetBody.append(clone);
@@ -280,7 +343,11 @@ function restoreMirrorTopHtml(html, homepageHtml) {
     changed = true;
   }
 
-  if (changed) changed = copyMissingMirrorHeadStyles($target, $source) || changed;
+  if (changed) {
+    for (const { document } of sourceDocumentsToUse) {
+      changed = copyMissingMirrorHeadStyles($target, document) || changed;
+    }
+  }
   if (!changed) return targetHtml;
   const doctype = /^\s*<!doctype[^>]*>/i.exec(targetHtml)?.[0] || '<!doctype html>';
   return `${doctype}\n${$target.html().replace(/^\s*<!doctype[^>]*>\s*/i, '')}`;
@@ -898,6 +965,12 @@ async function generateSite(siteId, options = {}) {
       && String(content.sourceSnapshotHtml || '').trim()
     ))
     || null;
+  const mirrorTopFallbackHtmls = [
+    homepageMirrorContent?.sourceSnapshotHtml,
+    ...allSiteContents
+      .filter((content) => content.renderMode === 'mirror' && String(content.sourceSnapshotHtml || '').trim())
+      .map((content) => content.sourceSnapshotHtml),
+  ];
   const homeContext = await createContext(templateSet.site, { data, prefix: '' });
   await fs.mkdir(path.dirname(outputDir), { recursive: true });
   await fs.mkdir(temporaryDir, { recursive: false });
@@ -934,6 +1007,7 @@ async function generateSite(siteId, options = {}) {
         )
       : renderHomePage(templateSet.homeTemplate, homeContext);
     if (previewHomepageContent) {
+      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbackHtmls);
       homeHtml = await prepareMirrorHtml(homeHtml, {
         outputDir: temporaryDir,
         content: previewHomepageContent,
@@ -946,6 +1020,7 @@ async function generateSite(siteId, options = {}) {
         homeContentId: previewHomepageContent.id,
       });
     } else if (commerceShellContent) {
+      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbackHtmls);
       homeHtml = await prepareMirrorHtml(homeHtml, {
         outputDir: temporaryDir,
         content: commerceShellContent,
@@ -962,6 +1037,7 @@ async function generateSite(siteId, options = {}) {
     if (!previewHomepageContent
       && !commerceShellContent
       && String(templateSet.homeTemplate || '').includes(MIRROR_SNAPSHOT_MARKER)) {
+      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbackHtmls);
       const sourceContent = allSiteContents.find((item) => item.id === templateSet.homeMirrorContentId);
       homeHtml = await prepareMirrorHtml(homeHtml, {
         outputDir: temporaryDir,
@@ -1034,7 +1110,7 @@ async function generateSite(siteId, options = {}) {
       const rawCategoryHtml = categoryMirrorContent
         ? restoreMirrorTopHtml(
           renderContentPage(categoryMirrorContent, templateSet.contentTemplate, categoryContext),
-          homepageMirrorContent?.sourceSnapshotHtml,
+          mirrorTopFallbackHtmls,
         )
         : '';
       const categoryHtml = categoryMirrorContent
@@ -1065,7 +1141,7 @@ async function generateSite(siteId, options = {}) {
           && String(contentContext.content.sourceSnapshotHtml || '').trim()) {
           contentHtml = restoreMirrorTopHtml(
             contentHtml,
-            homepageMirrorContent?.sourceSnapshotHtml,
+            mirrorTopFallbackHtmls,
           );
           contentHtml = await prepareMirrorHtml(contentHtml, {
             outputDir: temporaryDir,
@@ -1128,7 +1204,13 @@ async function buildContentPage(contentId, { allowDraft = false } = {}) {
         && String(item.sourceSnapshotHtml || '').trim()
       ))
       || null;
-    html = restoreMirrorTopHtml(html, homepageMirrorContent?.sourceSnapshotHtml);
+    const mirrorTopFallbackHtmls = [
+      homepageMirrorContent?.sourceSnapshotHtml,
+      ...context.contents
+        .filter((item) => item.renderMode === 'mirror' && String(item.sourceSnapshotHtml || '').trim())
+        .map((item) => item.sourceSnapshotHtml),
+    ];
+    html = restoreMirrorTopHtml(html, mirrorTopFallbackHtmls);
     html = await prepareMirrorHtml(html, {
       outputDir,
       content: context.content,
