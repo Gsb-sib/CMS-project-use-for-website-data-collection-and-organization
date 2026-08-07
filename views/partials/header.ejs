@@ -1,0 +1,87 @@
+<%
+  const resolvedTitle = typeof pageTitle !== 'undefined' && pageTitle ? pageTitle : '管理后台';
+  const pathNow = typeof currentPath !== 'undefined' && currentPath ? currentPath : '';
+  const userNow = typeof currentUser !== 'undefined' ? currentUser : null;
+  const roleLabels = { superadmin: '超管', site_admin: '站点管理员', editor: '内容编辑' };
+  const userRoleLabel = userNow && userNow.role ? (roleLabels[userNow.role] || userNow.role) : '';
+  const availableSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) ? sites : [];
+  const contextRecord = (typeof site !== 'undefined' && site)
+    || (typeof content !== 'undefined' && content)
+    || (typeof category !== 'undefined' && category)
+    || (typeof template !== 'undefined' && template)
+    || null;
+  const assignedSiteId = userNow && userNow.role !== 'superadmin' && userNow.siteId ? userNow.siteId : '';
+  const contextSiteId = assignedSiteId
+    || (contextRecord && (contextRecord.siteId || contextRecord.site_id || (contextRecord.name && contextRecord.id)))
+    || (availableSites[0] && availableSites[0].id)
+    || '';
+  const siteArea = (suffix) => (contextSiteId ? `/sites/${contextSiteId}/${suffix}` : '/sites');
+  const navItems = [
+    { href: '/', label: '概览', icon: 'D', match: (path) => path === '/' || path === '/dashboard' },
+    { href: '/sites', label: '站点', icon: 'S', match: (path) => /^\/sites(?:\/new|\/[^/]+\/edit)?\/?$/.test(path) },
+    { href: siteArea('categories'), label: '栏目', icon: 'C', match: (path) => path.includes('/categories') || path.startsWith('/categories') },
+    { href: siteArea('contents'), label: '内容', icon: 'P', match: (path) => path.includes('/contents') || path.startsWith('/contents') },
+    { href: siteArea('mirror-search'), label: '统一标签', icon: 'L', match: (path) => path.includes('/mirror-search') },
+    { href: siteArea('templates'), label: '模板', icon: 'T', match: (path) => path.includes('/templates') },
+    { href: siteArea('media'), label: '媒体', icon: 'M', match: (path) => path.includes('/media') || path.startsWith('/media') },
+    { href: '/import', label: 'AI 采集', icon: 'I', match: (path) => path.includes('/import') },
+    { href: siteArea('generate'), label: '静态生成', icon: 'G', match: (path) => path.includes('/generate') },
+  ];
+  if (userNow && userNow.role === 'superadmin') {
+    navItems.push({ href: '/users', label: '账号', icon: 'U', match: (path) => path.startsWith('/users') });
+  }
+  const navAccess = {
+    site_admin: new Set(['/', siteArea('categories'), siteArea('contents'), siteArea('mirror-search'), siteArea('templates'), siteArea('media'), '/import', siteArea('generate')]),
+    editor: new Set(['/', siteArea('contents'), siteArea('media'), '/import']),
+  };
+  const hasOperationalSite = userNow && (
+    userNow.role === 'superadmin'
+    || Boolean(assignedSiteId)
+    || availableSites.length > 0
+  );
+  const visibleNavItems = userNow && userNow.role === 'superadmin'
+    ? navItems
+    : navItems.filter((item) => item.href === '/'
+      || (hasOperationalSite && (navAccess[userNow && userNow.role] || navAccess.editor).has(item.href)));
+%>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#173f35">
+  <% if (typeof csrfToken !== 'undefined' && csrfToken) { %><meta name="csrf-token" content="<%= csrfToken %>"><% } %>
+  <title><%= resolvedTitle %> - 智建 CMS</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css?v=20260723">
+</head>
+<body class="<%= userNow ? 'app-shell' : 'auth-shell' %>">
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <% if (userNow) { %>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="智建 CMS 管理后台首页">
+        <span class="brand-mark" aria-hidden="true">智</span>
+        <span><strong>智建 CMS</strong><small>内容与静态发布中心</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" data-nav-toggle>
+        <span aria-hidden="true">☰</span><span>菜单</span>
+      </button>
+      <div class="account">
+        <span class="account-name"><%= userNow.username || userNow.name || '管理员' %><% if (userRoleLabel) { %> · <%= userRoleLabel %><% } %></span>
+        <form method="post" action="/logout">
+          <button class="button button-quiet button-small" type="submit">退出</button>
+        </form>
+      </div>
+    </header>
+    <nav class="main-nav" id="main-nav" aria-label="主要导航">
+      <% visibleNavItems.forEach((item) => { const active = item.match(pathNow); %>
+        <a href="<%= item.href %>" class="<%= active ? 'active' : '' %>" <%- active ? 'aria-current="page"' : '' %>>
+          <span class="nav-icon" aria-hidden="true"><%= item.icon %></span>
+          <span><%= item.label %></span>
+        </a>
+      <% }) %>
+    </nav>
+  <% } %>
+  <main id="main-content" class="<%= userNow ? 'page' : 'auth-page' %>" tabindex="-1">
+    <%- include('flash') %>

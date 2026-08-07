@@ -1,0 +1,133 @@
+<%
+  const categoryRows = Array.isArray(typeof categories !== 'undefined' ? categories : null) ? categories : [];
+  const contentRows = Array.isArray(typeof contents !== 'undefined' ? contents : null) ? contents : [];
+  const siteRows = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const selectedSiteId = typeof site !== 'undefined' && site ? site.id : '';
+  const byParent = new Map();
+  const byId = new Map();
+  const categoryContentMap = typeof contentsByCategory !== 'undefined' && contentsByCategory instanceof Map
+    ? contentsByCategory
+    : new Map();
+  categoryRows.forEach((item) => {
+    byId.set(Number(item.id), item);
+    const key = item.parentId || item.parent_id || '';
+    if (!byParent.has(key)) byParent.set(key, []);
+    byParent.get(key).push(item);
+  });
+  if (!categoryContentMap.size) {
+    contentRows.forEach((item) => {
+      const key = item.categoryId || item.category_id || '';
+      if (!categoryContentMap.has(key)) categoryContentMap.set(key, []);
+      categoryContentMap.get(key).push(item);
+    });
+  }
+  const roots = byParent.get('') || byParent.get(null) || [];
+  const formatContentLabel = (content) => content.displayTitle || content.title || '未命名内容';
+  const contentTypeLabel = (content) => (content.contentType || content.content_type) === 'product' ? '商品' : '文章';
+  const commerceRootIds = new Set(categoryRows
+    .filter((item) => !(item.parentId || item.parent_id)
+      && (item.slug === 'products' || item.name === '商品展示'))
+    .map((item) => Number(item.id)));
+  const categoryLevelLabel = (item, depth) => {
+    let current = item;
+    let underCommerceRoot = false;
+    const visited = new Set();
+    while (current && !visited.has(Number(current.id))) {
+      visited.add(Number(current.id));
+      if (commerceRootIds.has(Number(current.id))) {
+        underCommerceRoot = true;
+        break;
+      }
+      current = current.parentId ? byId.get(Number(current.parentId)) : null;
+    }
+    if (commerceRootIds.has(Number(item.id))) return '商品总目录';
+    return `${underCommerceRoot ? depth : depth + 1}级栏目`;
+  };
+  const formatContentMeta = (content) => content.displaySubtitle || content.sourceName || (() => {
+    try {
+      const url = new URL(content.sourceUrl || '');
+      const parts = url.pathname.split('/').filter(Boolean);
+      return parts.length ? parts.slice(-2).join('/') : url.hostname;
+    } catch {
+      return '';
+    }
+  })();
+%>
+<%- include('../partials/header', { pageTitle: '栏目管理' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">CATEGORIES</p>
+    <h1>栏目架构</h1>
+    <p>依据站点菜单层级管理一级、二级以及更多层级栏目。</p>
+  </div>
+  <div class="row-actions">
+    <a class="button button-secondary" href="<%= selectedSiteId ? `/sites/${selectedSiteId}/generate` : '/sites' %>">静态生成</a>
+    <a class="button button-secondary" href="<%= selectedSiteId ? `/preview/${selectedSiteId}/` : '#' %>" target="_blank" rel="noopener" <%= selectedSiteId ? '' : 'aria-disabled="true" tabindex="-1"' %>>打开预览</a>
+    <a class="button button-primary" href="<%= selectedSiteId ? `/sites/${selectedSiteId}/categories/new` : '/sites' %>">新增栏目</a>
+  </div>
+</div>
+<nav class="site-tabs" aria-label="切换站点"><span>站点：</span><% siteRows.forEach((item) => { %><a href="/sites/<%= item.id %>/categories" class="<%= String(selectedSiteId) === String(item.id) ? 'active' : '' %>" <%- String(selectedSiteId) === String(item.id) ? 'aria-current="page"' : '' %>><%= item.name %></a><% }) %></nav>
+<section class="panel category-tree-panel">
+  <% if (categoryRows.length) { %>
+    <div class="category-tree-summary"><strong><%= categoryRows.length %></strong> 个栏目 <span><%= roots.length %> 个一级栏目</span> <span><%= contentRows.length %> 篇内容</span></div>
+    <div class="category-tree">
+      <% const renderCategory = (item, depth = 0) => {
+      const children = byParent.get(item.id) || [];
+        const itemContents = categoryContentMap.get(Number(item.id)) || categoryContentMap.get(item.id) || [];
+        const previewHref = `/sites/${selectedSiteId}/categories/${item.id}/preview`;
+      %>
+        <article class="category-node depth-<%= depth %>">
+          <div class="category-node-main">
+            <div class="category-node-title">
+              <span class="category-level"><%= categoryLevelLabel(item, depth) %></span>
+              <h2><%= item.name %></h2>
+              <code><%= item.slug %></code>
+            </div>
+            <div class="category-node-actions">
+              <a class="button button-quiet button-small" href="/categories/<%= item.id %>/edit">编辑</a>
+              <a class="button button-secondary button-small" href="/sites/<%= selectedSiteId %>/contents?categoryId=<%= item.id %>">查看内容</a>
+              <a class="button button-secondary button-small" href="<%= previewHref %>" target="_blank" rel="noopener">预览</a>
+            </div>
+          </div>
+          <% if (itemContents.length) { %>
+            <details class="category-content-drawer">
+              <summary>
+                <span><strong><%= itemContents.length %></strong> 条栏目内容</span>
+                <small>展开查看商品或文章并编辑内容</small>
+              </summary>
+              <div class="category-content-list">
+              <% itemContents.forEach((content) => { const published = content.status === 'published' || content.published === true; %>
+                <div class="category-content-item">
+                  <div>
+                    <strong><%= formatContentLabel(content) %></strong>
+                    <% if (formatContentMeta(content)) { %><small class="table-note"><%= formatContentMeta(content) %></small><% } %>
+                    <span class="badge badge-mirror"><%= contentTypeLabel(content) %></span>
+                    <span class="badge <%= published ? 'badge-success' : 'badge-warning' %>"><%= published ? '已发布' : '草稿' %></span>
+                  </div>
+                  <div class="row-actions">
+                    <a class="button button-quiet button-small" href="/contents/<%= content.id %>/edit">编辑文章</a>
+                    <form method="post" action="/contents/<%= content.id %>/generate"><button class="button button-secondary button-small" type="submit" <%= published ? '' : 'disabled title="请先发布内容"' %>>生成</button></form>
+                  </div>
+                </div>
+              <% }) %>
+              </div>
+            </details>
+          <% } %>
+          <% if (children.length) { %><div class="category-children"><% children.forEach((child) => renderCategory(child, depth + 1)); %></div><% } %>
+        </article>
+      <% }; %>
+      <% roots.forEach((item) => renderCategory(item, 0)); %>
+    </div>
+  <% } else { %>
+    <div class="empty-state">
+      <span aria-hidden="true">＋</span>
+      <h2>暂无栏目</h2>
+      <p>可以手动创建，也可以从 AI 采集自动生成。</p>
+      <div class="empty-actions">
+        <a class="button button-primary" href="<%= selectedSiteId ? `/sites/${selectedSiteId}/categories/new` : '/sites' %>">新建栏目</a>
+        <a class="button button-secondary" href="/import">AI 采集</a>
+      </div>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

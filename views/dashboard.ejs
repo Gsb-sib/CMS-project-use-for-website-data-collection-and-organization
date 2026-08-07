@@ -1,0 +1,65 @@
+<%
+  const dashboardStats = typeof stats !== 'undefined' && stats ? stats : {};
+  const dashboardSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) ? sites : [];
+  const dashboardSiteId = dashboardSites[0] && dashboardSites[0].id;
+  const dashboardSiteArea = (suffix) => dashboardSiteId ? `/sites/${dashboardSiteId}/${suffix}` : '/sites';
+  const dashboardUser = typeof currentUser !== 'undefined' ? currentUser : null;
+  const dashboardRole = dashboardUser && dashboardUser.role ? dashboardUser.role : 'editor';
+  const canManageSites = dashboardRole === 'superadmin';
+  const canManageSiteStructure = dashboardRole === 'superadmin' || dashboardRole === 'site_admin';
+  const hasOperationalSite = canManageSites || dashboardSites.length > 0;
+  const statCards = [
+    { label: '站点', value: dashboardStats.sites ?? dashboardStats.siteCount ?? 0, href: '/sites', hint: '独立配置与发布' },
+    { label: '栏目', value: dashboardStats.categories ?? dashboardStats.categoryCount ?? 0, href: dashboardSiteArea('categories'), hint: '构建清晰菜单结构' },
+    { label: '内容', value: dashboardStats.contents ?? dashboardStats.contentCount ?? 0, href: dashboardSiteArea('contents'), hint: '草稿与已发布内容' },
+    { label: '媒体', value: dashboardStats.media ?? dashboardStats.mediaCount ?? 0, href: dashboardSiteArea('media'), hint: '图片与小视频' }
+  ];
+%>
+<%- include('partials/header', { pageTitle: '工作台' }) %>
+<div class="page-heading page-heading-hero">
+  <div>
+    <p class="eyebrow">CONTROL CENTER</p>
+    <h1>内容工作台</h1>
+    <p>从采集、编辑到静态发布，在一个清晰的流程里完成。</p>
+  </div>
+  <div class="heading-actions">
+    <% if (hasOperationalSite) { %>
+      <a class="button button-secondary" href="<%= dashboardSiteArea('import') %>">采集网站内容</a>
+      <a class="button button-primary" href="<%= dashboardSiteArea('contents/new') %>">新建内容</a>
+    <% } %>
+  </div>
+</div>
+<section class="stat-grid" aria-label="数据概览">
+  <% statCards.filter((card) => (canManageSites || card.href !== '/sites') && (canManageSiteStructure || !card.href.includes('/categories'))).forEach((card) => { %>
+    <a class="stat-card" href="<%= card.href %>">
+      <span class="stat-label"><%= card.label %></span>
+      <strong><%= card.value %></strong>
+      <span class="stat-hint"><%= card.hint %></span>
+    </a>
+  <% }) %>
+  <% if (!hasOperationalSite) { %>
+    <div class="empty-state"><strong>当前账号尚未绑定站点</strong><span>请联系超管在“账号管理”中绑定可操作站点。</span></div>
+  <% } %>
+</section>
+<section class="dashboard-grid">
+  <article class="panel">
+    <div class="panel-heading"><div><p class="eyebrow">QUICK START</p><h2>常用操作</h2></div></div>
+    <div class="quick-grid">
+      <% if (canManageSites) { %><a href="/sites/new"><span aria-hidden="true">＋</span><strong>创建站点</strong><small>设置域名与输出目录</small></a><% } %>
+      <% if (canManageSiteStructure) { %><a href="<%= dashboardSiteArea('categories/new') %>"><span aria-hidden="true">▦</span><strong>添加栏目</strong><small>组织网站菜单结构</small></a><% } %>
+      <% if (hasOperationalSite) { %><a href="<%= dashboardSiteArea('contents/new') %>"><span aria-hidden="true">✎</span><strong>撰写内容</strong><small>编辑正文并关联媒体</small></a><% } %>
+      <% if (canManageSiteStructure && hasOperationalSite) { %><a href="<%= dashboardSiteArea('generate') %>"><span aria-hidden="true">⚡</span><strong>静态生成</strong><small>全站或单页快速发布</small></a><% } %>
+    </div>
+  </article>
+  <aside class="panel guide-card">
+    <p class="eyebrow">PUBLISH FLOW</p>
+    <h2>推荐流程</h2>
+    <ol class="steps">
+      <li><span>1</span><div><strong>配置站点</strong><small>确认域名和静态输出目录</small></div></li>
+      <li><span>2</span><div><strong>整理栏目</strong><small>建立一级、二级以及更多层级</small></div></li>
+      <li><span>3</span><div><strong>补充内容</strong><small>采集或手动编辑内容正文</small></div></li>
+      <li><span>4</span><div><strong>生成发布</strong><small>产出静态 HTML 与媒体文件</small></div></li>
+    </ol>
+  </aside>
+</section>
+<%- include('partials/footer') %>

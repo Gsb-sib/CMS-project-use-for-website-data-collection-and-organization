@@ -1,0 +1,101 @@
+<%
+  const importSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) ? sites : [];
+  const importSiteId = typeof site !== 'undefined' && site ? site.id : (importSites[0] && importSites[0].id) || '';
+  const importCategories = Array.isArray(typeof categories !== 'undefined' ? categories : null) ? categories : [];
+  const importUser = typeof currentUser !== 'undefined' ? currentUser : null;
+  const canAutoCreateSite = importUser?.role === 'superadmin';
+%>
+<%- include('../partials/header', { pageTitle: 'AI 采集' }) %>
+<div class="page-heading page-heading-hero">
+  <div>
+    <p class="eyebrow">AI IMPORT</p>
+    <h1>网站采集与结构迁移</h1>
+    <p>输入目标网站地址后，系统会自动创建站点、识别菜单层级，并把栏目下的内容采集到 CMS。</p>
+  </div>
+  <span class="feature-chip">自动建站 · 栏目分级 · 内容入库</span>
+</div>
+<div class="split-layout">
+  <form class="panel form-panel" method="post" action="/import" data-import-form>
+    <div class="field">
+      <label for="importSiteId">写入站点</label>
+      <select id="importSiteId" name="siteId">
+        <% if (canAutoCreateSite) { %><option value="">自动创建新站点</option><% } %>
+        <% importSites.forEach((item) => { %><option value="<%= item.id %>" <%= String(importSiteId) === String(item.id) ? 'selected' : '' %>><%= item.name %></option><% }) %>
+      </select>
+      <small><%= canAutoCreateSite ? '没有站点时，系统会根据网站名称自动创建站点。' : '当前账号只能操作已绑定的站点。' %></small>
+    </div>
+    <div class="import-options">
+      <label class="choice-card">
+        <input name="importMode" type="radio" value="site-structure" checked data-import-mode>
+        <span><strong>整站结构迁移</strong><small>优先识别导航菜单与子栏目。</small></span>
+      </label>
+      <label class="choice-card choice-card-nested">
+        <input id="importModeSingle" name="importMode" type="radio" value="single-page" data-import-mode>
+        <span><strong>单页采集</strong><small>只导入单个页面内容。</small></span>
+      </label>
+    </div>
+    <div class="field" data-import-structure-only>
+      <label for="maxContentPages">最多采集页数</label>
+        <input id="maxContentPages" name="maxContentPages" type="number" min="1" max="1000" value="200">
+      <small>大站点建议先测试 40 到 80 页。</small>
+    </div>
+    <div class="field" data-import-structure-only>
+      <label for="crawlMode">采集方案</label>
+      <select id="crawlMode" name="crawlMode">
+        <option value="auto" selected>自动识别</option>
+        <option value="commerce">商品网站采集</option>
+        <option value="standard">普通网站采集</option>
+      </select>
+      <small>自动识别不准确时，可手动选择商品网站采集方案。</small>
+    </div>
+    <div class="field" data-import-single-page-only>
+      <label for="importCategoryId">写入栏目</label>
+      <select id="importCategoryId" name="categoryId">
+        <option value="">暂不分类</option>
+        <% importCategories.forEach((item) => { %><option value="<%= item.id %>"><%= item.name %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="url">目标网站地址 <span aria-hidden="true">*</span></label>
+      <input id="url" name="url" type="url" inputmode="url" placeholder="https://example.com/" required>
+      <small>仅支持 HTTP(S) 页面。</small>
+    </div>
+    <div class="field">
+      <label for="importStatus">入库状态</label>
+      <select id="importStatus" name="status">
+        <option value="draft">保存为草稿</option>
+        <option value="published">直接发布</option>
+      </select>
+    </div>
+    <div class="import-options">
+      <label class="choice-card">
+        <input id="preserveLayout" name="preserveLayout" type="checkbox" value="1" checked data-mirror-layout-toggle>
+        <span><strong>保留原网站版式</strong><small>保存页面镜像和原始布局。</small></span>
+      </label>
+      <label class="choice-card">
+        <input id="allowExpiredTls" name="allowExpiredTls" type="checkbox" value="1">
+        <span><strong>允许过期证书</strong><small>目标站点证书过期时可继续采集，仅建议在确认信任后开启。</small></span>
+      </label>
+    </div>
+    <button class="button button-primary button-block" type="submit" data-import-submit>开始采集并入库</button>
+    <div class="import-progress" data-import-progress hidden>
+      <div class="import-progress-heading">
+        <strong data-import-progress-title>正在采集</strong>
+        <span data-import-progress-percent>0%</span>
+      </div>
+      <div class="import-progress-track" aria-hidden="true"><span data-import-progress-bar style="width: 0%"></span></div>
+      <p data-import-progress-text>正在连接目标网站，请保持页面打开。</p>
+      <a class="button button-secondary button-small" href="#" data-import-progress-link hidden>查看采集结果</a>
+    </div>
+  </form>
+  <aside class="panel info-panel">
+    <p class="eyebrow">STRUCTURE</p>
+    <h2>栏目识别方式</h2>
+    <ul class="feature-list">
+      <li><span>1</span><div><strong>优先识别导航</strong><p>从 nav、header、menu 等区域识别一级栏目。</p></div></li>
+      <li><span>2</span><div><strong>识别下级栏目</strong><p>下拉菜单和二级列表会归入对应栏目。</p></div></li>
+      <li><span>3</span><div><strong>实时查看结果</strong><p>导入后可直接生成静态页面。</p></div></li>
+    </ul>
+  </aside>
+</div>
+<%- include('../partials/footer') %>

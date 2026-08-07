@@ -1,0 +1,118 @@
+<%
+  const generateSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const generateContents = Array.isArray(typeof contents !== 'undefined' ? contents : null) ? contents : (Array.isArray(typeof items !== 'undefined' ? items : null) ? items : []);
+  const generateSiteId = typeof site !== 'undefined' && site ? site.id : (generateSites[0] && generateSites[0].id) || '';
+  const selectedSite = generateSites.find((item) => String(item.id) === String(generateSiteId)) || generateSites[0] || {};
+  const selectedOutputDir = selectedSite.outputDir || selectedSite.output_dir || '';
+  const displayOutputPath = [typeof outputRoot !== 'undefined' ? outputRoot : '', selectedOutputDir].filter(Boolean).join('\\');
+%>
+<%- include('../partials/header', { pageTitle: '静态生成' }) %>
+<div class="page-heading page-heading-hero">
+  <div>
+    <p class="eyebrow">STATIC PUBLISH</p>
+    <h1>静态网站发布</h1>
+    <p>可以一次生成全站，也可以单独发布某篇内容。</p>
+  </div>
+  <span class="feature-chip">安全目录 · 原网站镜像 · 单页更新</span>
+</div>
+<section class="panel publish-control" aria-labelledby="publish-title">
+  <div class="publish-control-intro">
+    <span class="generate-icon" aria-hidden="true">⚡</span>
+    <div>
+      <p class="eyebrow">FULL SITE</p>
+      <h2 id="publish-title">发布整个网站</h2>
+      <p>生成主页、栏目页和所有已发布的内容页。</p>
+    </div>
+  </div>
+  <form class="publish-form" method="post" action="<%= generateSiteId ? `/sites/${generateSiteId}/generate/all` : '/generate/site' %>" data-progress-form data-progress-title="正在生成全站静态页面">
+    <div class="field">
+      <label for="generateSiteId">当前发布站点</label>
+      <select id="generateSiteId" name="siteId" required>
+        <% generateSites.forEach((item) => { %><option value="<%= item.id %>" <%= String(generateSiteId) === String(item.id) ? 'selected' : '' %>><%= item.name %></option><% }) %>
+      </select>
+    </div>
+    <% if (displayOutputPath) { %>
+      <div class="publish-path">
+        <div class="publish-path-heading">
+          <span>静态文件保存位置</span>
+          <button class="copy-path-button" type="button" data-copy-target="static-output-path" aria-label="复制路径">复制路径</button>
+        </div>
+        <code id="static-output-path"><%= displayOutputPath %></code>
+        <small>生成后可直接打开该目录查看 HTML 网站文件。</small>
+      </div>
+    <% } %>
+    <div class="publish-actions">
+      <button class="button button-primary publish-primary-action" type="submit">生成全站静态文件</button>
+      <a class="button button-secondary" href="<%= generateSiteId ? `/preview/${generateSiteId}/` : '#' %>" target="_blank" rel="noopener" <%= generateSiteId ? '' : 'aria-disabled="true" tabindex="-1"' %>>打开静态网站</a>
+    </div>
+  </form>
+</section>
+<section class="panel content-publish-panel" aria-labelledby="content-publish-title">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">CONTENT PAGES</p>
+      <h2 id="content-publish-title">内容页发布</h2>
+      <p>查看每篇内容的发布状态、镜像情况和预览入口。</p>
+    </div>
+    <% if (generateContents.length) { %><span class="content-count"><%= generateContents.length %> 篇已发布</span><% } %>
+  </div>
+  <% if (generateContents.length) { %>
+    <div class="content-publish-list">
+      <% generateContents.forEach((item) => {
+        const published = item.status === 'published' || item.published === true;
+        const itemSiteId = item.siteId || item.site_id || generateSiteId;
+        const renderMode = item.renderMode || item.render_mode || 'template';
+        const isMirror = renderMode === 'mirror';
+        const sourceUrl = item.sourceUrl || item.source_url || '';
+        const snapshotHtml = item.sourceSnapshotHtml || item.source_snapshot_html || '';
+        const hasSnapshot = Boolean(String(snapshotHtml).trim());
+      %>
+        <article class="content-publish-card">
+          <div class="content-publish-main">
+            <div class="content-publish-title-row">
+              <div>
+                <h3><%= item.title %></h3>
+                <p><%= item.siteName || item.site_name || selectedSite.name || '未指定站点' %><span aria-hidden="true"> · </span><%= item.categoryName || item.category_name || '未分类' %></p>
+              </div>
+              <span class="badge <%= published ? 'badge-success' : 'badge-warning' %>"><%= published ? '已发布' : '草稿' %></span>
+            </div>
+            <dl class="content-publish-status">
+              <div>
+                <dt>页面方式</dt>
+                <dd><span class="badge <%= isMirror ? 'badge-mirror' : 'badge-muted' %>"><%= isMirror ? '原站镜像' : 'CMS 模板' %></span></dd>
+              </div>
+              <div>
+                <dt>原版快照</dt>
+                <dd class="snapshot-status <%= hasSnapshot ? 'is-ready' : 'is-missing' %>"><%= hasSnapshot ? '已保存' : '暂无快照' %></dd>
+              </div>
+              <% if (sourceUrl) { %>
+                <div class="source-status">
+                  <dt>来源网站</dt>
+                  <dd><a href="<%= sourceUrl %>" target="_blank" rel="noopener noreferrer"><%= sourceUrl %></a></dd>
+                </div>
+              <% } %>
+            </dl>
+          </div>
+          <div class="content-publish-controls">
+            <% if (sourceUrl) { %>
+              <form class="mirror-refresh-form" method="post" action="/contents/<%= item.id %>/refresh-mirror"><button class="button button-quiet button-small" type="submit">重新抓取原版式</button></form>
+            <% } %>
+            <div class="content-publish-actions">
+              <% if (isMirror && hasSnapshot) { %><a class="button button-secondary button-small" href="/contents/<%= item.id %>/mirror-edit">维护页面</a><% } %>
+              <form method="post" action="/contents/<%= item.id %>/generate" data-progress-form data-progress-title="正在生成内容页"><button class="button button-primary button-small" type="submit" <%= published ? '' : 'disabled title="请先发布内容"' %>>生成</button></form>
+              <a class="button button-secondary button-small" href="/preview/<%= itemSiteId %>/contents/<%= encodeURIComponent(item.slug || '') %>.html" target="_blank" rel="noopener">预览</a>
+              <a class="button button-quiet button-small" href="/contents/<%= item.id %>/edit">编辑</a>
+            </div>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <div class="empty-state">
+      <span aria-hidden="true">＋</span>
+      <h2>没有可生成的内容</h2>
+      <p>创建并发布内容后，可以在这里查看模板或镜像状态。</p>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

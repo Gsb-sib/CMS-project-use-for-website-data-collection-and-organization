@@ -1,0 +1,76 @@
+<%
+  const contentRows = Array.isArray(typeof contents !== 'undefined' ? contents : null) ? contents : [];
+  const contentSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const filterSiteId = typeof site !== 'undefined' && site ? site.id : '';
+  const contentCategories = Array.isArray(typeof categories !== 'undefined' ? categories : null) ? categories : [];
+  const contentUser = typeof currentUser !== 'undefined' ? currentUser : null;
+  const canGenerateContent = contentUser && (contentUser.role === 'superadmin' || contentUser.role === 'site_admin');
+  const categoryName = (id) => (contentCategories.find((entry) => String(entry.id) === String(id)) || {}).name || '未分类';
+  const formatContentLabel = (content) => content.displayTitle || content.title || '未命名内容';
+  const contentTypeLabel = (content) => (content.contentType || content.content_type) === 'product' ? '商品' : '文章';
+  const formatContentMeta = (content) => content.displaySubtitle || content.sourceName || (() => {
+    try {
+      const url = new URL(content.sourceUrl || '');
+      const parts = url.pathname.split('/').filter(Boolean);
+      return parts.length ? parts.slice(-2).join('/') : url.hostname;
+    } catch {
+      return '';
+    }
+  })();
+%>
+<%- include('../partials/header', { pageTitle: '内容管理' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">CONTENT</p>
+    <h1>内容管理</h1>
+    <p>维护标题、摘要、正文、栏目和发布状态。</p>
+  </div>
+  <a class="button button-primary" href="<%= filterSiteId ? `/sites/${filterSiteId}/contents/new` : '/sites' %>">新建内容</a>
+</div>
+<nav class="site-tabs" aria-label="切换站点"><span>站点：</span><% contentSites.forEach((item) => { %><a href="/sites/<%= item.id %>/contents" class="<%= String(filterSiteId) === String(item.id) ? 'active' : '' %>" <%- String(filterSiteId) === String(item.id) ? 'aria-current="page"' : '' %>><%= item.name %></a><% }) %></nav>
+<section class="panel">
+  <% if (contentRows.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>标题</th>
+            <th>站点 / 栏目</th>
+            <th>状态</th>
+            <th>更新时间</th>
+            <th class="actions-column">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% contentRows.forEach((item) => { const published = item.status === 'published' || item.published === true; const isMaintainableMirror = (item.renderMode || item.render_mode) === 'mirror' && Boolean(String(item.sourceSnapshotHtml || item.source_snapshot_html || '').trim()); %>
+            <tr>
+              <td><strong><%= formatContentLabel(item) %></strong><small class="table-note"><%= item.slug || '' %></small><% if (formatContentMeta(item)) { %><small class="table-note"><%= formatContentMeta(item) %></small><% } %></td>
+              <td><%= item.siteName || item.site_name || (typeof site !== 'undefined' && site ? site.name : '当前站点') %><small class="table-note"><%= item.categoryName || item.category_name || categoryName(item.categoryId || item.category_id) %></small></td>
+              <td><span class="badge badge-mirror"><%= contentTypeLabel(item) %></span> <span class="badge <%= published ? 'badge-success' : 'badge-warning' %>"><%= published ? '已发布' : '草稿' %></span><% if (isMaintainableMirror) { %> <span class="badge badge-mirror">原站镜像</span><% } %></td>
+              <td><%= item.updatedAt || item.updated_at || item.createdAt || item.created_at || '' %></td>
+              <td>
+                <div class="row-actions">
+                  <% if (isMaintainableMirror) { %><a class="button button-secondary button-small" href="/contents/<%= item.id %>/mirror-edit">维护页面</a><% } %>
+                  <a class="button button-quiet button-small" href="/contents/<%= item.id %>/edit">编辑</a>
+                  <% if (canGenerateContent) { %><form method="post" action="/contents/<%= item.id %>/generate"><button class="button button-secondary button-small" type="submit" <%= published ? '' : 'disabled title="仅已发布内容可生成"' %>>生成</button></form><% } %>
+                  <form method="post" action="/contents/<%= item.id %>/delete" data-confirm="确认删除内容“<%= item.title %>”吗？"><button class="button button-danger button-small" type="submit">删除</button></form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty-state">
+      <span aria-hidden="true">＋</span>
+      <h2>暂无内容</h2>
+      <p>可以手动撰写第一篇内容，或者使用 AI 采集快速导入。</p>
+      <div class="empty-actions">
+        <a class="button button-primary" href="<%= filterSiteId ? `/sites/${filterSiteId}/contents/new` : '/sites' %>">新建内容</a>
+        <a class="button button-secondary" href="<%= filterSiteId ? `/sites/${filterSiteId}/import` : '/sites' %>">AI 采集</a>
+      </div>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

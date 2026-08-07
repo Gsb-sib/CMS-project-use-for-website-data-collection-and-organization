@@ -1,0 +1,207 @@
+<%
+  const mirrorContent = typeof content !== 'undefined' && content ? content : {};
+  const mirrorSite = typeof site !== 'undefined' && site ? site : {};
+  const mirrorBlocks = Array.isArray(typeof blocks !== 'undefined' ? blocks : null) ? blocks : [];
+  const mirrorMedia = Array.isArray(typeof media !== 'undefined' ? media : null) ? media : [];
+  const contentId = mirrorContent.id;
+  const siteId = mirrorContent.siteId || mirrorContent.site_id || mirrorSite.id || '';
+  const slug = mirrorContent.slug || '';
+  const textCount = mirrorBlocks.filter((block) => block.type === 'text').length;
+  const imageCount = mirrorBlocks.filter((block) => block.type === 'image').length;
+  const videoCount = mirrorBlocks.filter((block) => block.type === 'video').length;
+  const mediaUrl = (item) => {
+    const raw = item.url || item.path || item.publicPath || item.public_path || item.relativePath || item.relative_path || '';
+    return raw && !raw.startsWith('/') && !/^https?:\/\//i.test(raw) ? `/uploads/${String(raw).replaceAll('\\', '/')}` : raw;
+  };
+  const previewUrl = siteId
+    ? ((typeof isHomepage !== 'undefined' && isHomepage)
+      ? `/preview/${siteId}/`
+      : (slug ? `/preview/${siteId}/contents/${encodeURIComponent(slug)}.html` : ''))
+    : '';
+%>
+<%- include('../partials/header', { pageTitle: '维护原版页面' }) %>
+
+<div class="page-heading mirror-editor-heading">
+  <div>
+    <p class="eyebrow">MIRROR MAINTENANCE</p>
+    <h1>维护原版页面</h1>
+    <p>在不改变原网站版式、配色和布局的前提下，替换页面中的文字、图片与视频。</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button button-quiet" href="/contents/<%= contentId %>/edit">返回编辑内容</a>
+    <% if (previewUrl) { %><a class="button button-secondary" href="<%= previewUrl %>" target="_blank" rel="noopener">打开静态预览</a><% } %>
+  </div>
+</div>
+
+<section class="mirror-editor-summary" aria-label="镜像维护说明">
+  <div class="mirror-editor-intro">
+    <span class="mirror-editor-icon" aria-hidden="true">◇</span>
+    <div>
+      <h2><%= mirrorContent.title || '原版页面' %></h2>
+      <p>这里的修改只覆盖选中的内容，不会重新排版原网页。保存后请重新生成该页面，再打开静态预览检查效果。</p>
+    </div>
+  </div>
+  <dl class="mirror-editor-stats">
+    <div><dt>可编辑区块</dt><dd><%= mirrorBlocks.length %></dd></div>
+    <div><dt>文字</dt><dd><%= textCount %></dd></div>
+    <div><dt>图片</dt><dd><%= imageCount %></dd></div>
+    <div><dt>视频</dt><dd><%= videoCount %></dd></div>
+  </dl>
+</section>
+
+<% if (mirrorBlocks.length) { %>
+  <form method="post" action="/contents/<%= contentId %>/mirror-edit" data-mirror-editor-form>
+    <input type="hidden" name="overridesJson" value="{}" data-mirror-overrides-json>
+    <input type="hidden" name="changedBlockIdsJson" value="[]" data-mirror-changed-block-ids>
+
+    <div class="mirror-editor-toolbar" data-mirror-toolbar>
+      <div class="mirror-search-field">
+        <label class="sr-only" for="mirrorBlockSearch">搜索可编辑区块</label>
+        <span aria-hidden="true">⌕</span>
+        <input id="mirrorBlockSearch" type="search" placeholder="搜索文字、图片、视频地址或标签…" autocomplete="off" data-mirror-search>
+      </div>
+      <div class="mirror-filter-group" aria-label="筛选区块类型">
+        <button class="mirror-filter is-active" type="button" data-mirror-filter="all">全部 <span><%= mirrorBlocks.length %></span></button>
+        <button class="mirror-filter" type="button" data-mirror-filter="text">文字 <span><%= textCount %></span></button>
+        <button class="mirror-filter" type="button" data-mirror-filter="image">图片 <span><%= imageCount %></span></button>
+        <button class="mirror-filter" type="button" data-mirror-filter="video">视频 <span><%= videoCount %></span></button>
+      </div>
+      <button class="button button-quiet button-small" type="button" data-mirror-expand-all>展开全部</button>
+    </div>
+
+    <div class="mirror-block-results" aria-live="polite">
+      <p><span data-mirror-visible-count><%= mirrorBlocks.length %></span> 个区块</p>
+      <span data-mirror-changed-count>尚无未保存修改</span>
+    </div>
+
+    <div class="mirror-block-list" data-mirror-block-list>
+      <% mirrorBlocks.forEach((block, index) => {
+        const blockId = String(block.id);
+        const blockType = block.type === 'image' ? 'image' : (block.type === 'video' ? 'video' : 'text');
+        const originalValue = String(block.original ?? '');
+        const currentValue = String(block.value ?? originalValue);
+        const currentMediaId = block.mediaId || block.media_id || '';
+        const selectedMedia = currentMediaId
+          ? mirrorMedia.find((item) => String(item.id) === String(currentMediaId))
+          : null;
+        const currentMediaUrl = selectedMedia ? mediaUrl(selectedMedia) : '';
+        const currentPreviewUrl = currentMediaUrl || currentValue || originalValue;
+        const blockTag = String(block.tag || (blockType === 'image' ? 'img' : (blockType === 'video' ? 'video' : 'text'))).toLowerCase();
+        const blockTitle = blockType === 'image'
+          ? (block.alt || '页面图片')
+          : (blockType === 'video' ? (currentValue || originalValue || '页面视频') : (currentValue || originalValue || '空文字区块'));
+        const blockLabel = blockType === 'image' ? '图片' : (blockType === 'video' ? '视频' : '文字');
+      %>
+        <details class="mirror-block-card" data-mirror-block data-block-id="<%= blockId %>" data-block-type="<%= blockType %>" <%= index < 3 ? 'open' : '' %>>
+          <summary>
+            <span class="mirror-block-type <%= blockType === 'image' ? 'is-image' : (blockType === 'video' ? 'is-video' : '') %>" aria-hidden="true"><%= blockType === 'image' ? '▧' : (blockType === 'video' ? '▶' : '文') %></span>
+            <span class="mirror-block-summary">
+              <strong><%= blockTitle %></strong>
+              <small><%= blockLabel %> · &lt;<%= blockTag %>&gt; · 区块 <%= index + 1 %></small>
+            </span>
+            <span class="mirror-block-change" data-mirror-change-badge hidden>已修改</span>
+            <span class="mirror-block-chevron" aria-hidden="true">⌄</span>
+          </summary>
+
+          <div class="mirror-block-body">
+            <input type="hidden" value="<%= originalValue %>" data-mirror-original>
+            <% if (blockType === 'text') { %>
+              <div class="mirror-original-value">
+                <span>原始文字</span>
+                <p><%= originalValue || '（空）' %></p>
+              </div>
+              <div class="field">
+                <label for="mirror-block-<%= index %>">替换为</label>
+                <textarea id="mirror-block-<%= index %>" rows="<%= currentValue.length > 100 ? 5 : 3 %>" data-mirror-value><%= currentValue %></textarea>
+                <small>只修改文字内容，原有字号、颜色和所在位置会继续保留。</small>
+                <% if (block.linkUrl) { %><small class="mirror-global-link-note">此文字属于链接标签；保存后会同步全站所有同名链接。链接目标和显示开关可在“统一标签”中设置。</small><% } %>
+              </div>
+            <% } else if (blockType === 'image') { %>
+              <div class="mirror-image-editor">
+                <figure class="mirror-image-preview">
+                  <% if (currentPreviewUrl) { %><img src="<%= currentPreviewUrl %>" alt="<%= block.alt || '页面图片预览' %>" loading="lazy" data-mirror-image-preview><% } else { %><span data-mirror-image-empty>暂无图片</span><% } %>
+                </figure>
+                <div class="mirror-image-fields">
+                  <div class="field">
+                    <label for="mirror-media-<%= index %>">从媒体库选择</label>
+                    <select id="mirror-media-<%= index %>" data-mirror-media>
+                      <option value="">不使用媒体库文件</option>
+                      <% mirrorMedia.forEach((item) => { const itemUrl = mediaUrl(item); const mime = item.mimeType || item.mime_type || ''; if (itemUrl && (!mime || mime.startsWith('image/'))) { %>
+                        <option value="<%= item.id %>" data-media-url="<%= itemUrl %>" <%= String(currentMediaId) === String(item.id) ? 'selected' : '' %>><%= item.originalName || item.original_name || item.fileName || item.file_name || `图片 #${item.id}` %></option>
+                      <% } }) %>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="mirror-image-<%= index %>">或输入图片地址</label>
+                    <input id="mirror-image-<%= index %>" type="url" value="<%= currentMediaId ? '' : currentValue %>" placeholder="https://…" data-mirror-image-url>
+                    <small>外部地址仅支持 HTTP(S)；本地上传的图片请从媒体库选择。</small>
+                  </div>
+                  <% if (block.alt) { %><p class="mirror-image-alt">图片说明：<%= block.alt %></p><% } %>
+                </div>
+              </div>
+            <% } else { %>
+              <div class="mirror-video-editor">
+                <figure class="mirror-video-preview">
+                  <% if (currentPreviewUrl) { %>
+                    <video src="<%= currentPreviewUrl %>" poster="<%= block.poster || '' %>" controls preload="metadata" data-mirror-video-preview></video>
+                  <% } else { %><span data-mirror-video-empty>暂无视频</span><% } %>
+                </figure>
+                <div class="mirror-video-fields">
+                  <div class="field">
+                    <label for="mirror-media-<%= index %>">从媒体库选择视频</label>
+                    <select id="mirror-media-<%= index %>" data-mirror-media>
+                      <option value="">不使用媒体库文件</option>
+                      <% mirrorMedia.forEach((item) => { const itemUrl = mediaUrl(item); const mime = item.mimeType || item.mime_type || ''; if (itemUrl && mime.startsWith('video/')) { %>
+                        <option value="<%= item.id %>" data-media-url="<%= itemUrl %>" <%= String(currentMediaId) === String(item.id) ? 'selected' : '' %>><%= item.originalName || item.original_name || item.fileName || item.file_name || `视频 #${item.id}` %></option>
+                      <% } }) %>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="mirror-video-<%= index %>">或输入视频地址</label>
+                    <input id="mirror-video-<%= index %>" type="url" value="<%= currentMediaId ? '' : currentValue %>" placeholder="https://…" data-mirror-video-url>
+                    <small>外部地址仅支持公网 HTTP(S) 视频；本地上传的视频请从媒体库选择。</small>
+                  </div>
+                  <% if (block.poster) { %><p class="mirror-video-poster">继续保留原视频封面图。</p><% } %>
+                </div>
+              </div>
+            <% } %>
+            <div class="mirror-block-actions">
+              <button class="button button-quiet button-small" type="button" data-mirror-reset-block>恢复此区块</button>
+            </div>
+          </div>
+        </details>
+      <% }) %>
+    </div>
+
+    <div class="mirror-no-results" data-mirror-no-results hidden>
+      <span aria-hidden="true">⌕</span>
+      <strong>没有匹配的区块</strong>
+      <p>请尝试缩短关键词或切换区块类型。</p>
+    </div>
+
+    <div class="mirror-save-bar">
+      <div>
+        <strong>保存页面内容替换</strong>
+        <p>保存不会改变原版式。之后重新生成页面即可更新静态网站。</p>
+      </div>
+      <div class="mirror-save-actions">
+        <a class="button button-quiet" href="/contents/<%= contentId %>/edit">取消</a>
+        <button class="button button-primary" type="submit">保存维护内容</button>
+      </div>
+    </div>
+  </form>
+
+  <form class="mirror-reset-form" method="post" action="/contents/<%= contentId %>/mirror-edit/reset" data-confirm="确定恢复所有区块吗？已保存的文字、图片和视频替换将被清除，页面会回到采集时的原始内容。">
+    <div><strong>恢复采集时的原始内容</strong><p>清除本页面全部已保存替换，原版式快照本身不会被删除。</p></div>
+    <button class="button button-danger" type="submit">全部恢复</button>
+  </form>
+<% } else { %>
+  <section class="panel empty-state">
+    <span aria-hidden="true">◇</span>
+    <h2>暂未找到可维护区块</h2>
+    <p>请先重新抓取原版式。系统会识别页面中的主要文字、图片和视频，再允许在保留布局的情况下维护内容。</p>
+    <div class="empty-actions"><a class="button button-quiet" href="/contents/<%= contentId %>/edit">返回编辑内容</a><a class="button button-primary" href="<%= siteId ? `/sites/${siteId}/generate` : '/sites' %>">前往静态生成</a></div>
+  </section>
+<% } %>
+
+<%- include('../partials/footer') %>

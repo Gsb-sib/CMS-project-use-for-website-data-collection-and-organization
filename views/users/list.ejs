@@ -1,0 +1,57 @@
+<%
+  const userRows = Array.isArray(typeof users !== 'undefined' ? users : null) ? users : [];
+%>
+<%- include('../partials/header', { pageTitle: '账号管理' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ACCOUNTS</p>
+    <h1>账号管理</h1>
+    <p>管理后台账号、角色权限和站点绑定。</p>
+  </div>
+  <a class="button button-primary" href="/users/new">新建账号</a>
+</div>
+<section class="panel">
+  <% if (userRows.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>账号</th>
+            <th>角色</th>
+            <th>绑定站点</th>
+            <th>创建时间</th>
+            <th class="actions-column">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% userRows.forEach((item) => { %>
+            <tr>
+              <td>
+                <strong><%= item.displayName || item.username %></strong>
+                <small class="table-note"><%= item.username %><%= item.isCurrentUser ? ' · 当前登录' : '' %></small>
+              </td>
+              <td><span class="badge <%= item.role === 'superadmin' ? 'badge-success' : item.role === 'site_admin' ? 'badge-warning' : 'badge-muted' %>"><%= item.roleName || item.role %></span></td>
+              <td><%= item.siteName || '未绑定' %></td>
+              <td><%= item.createdAt || '' %></td>
+              <td>
+                <div class="row-actions">
+                  <a class="button button-quiet button-small" href="/users/<%= item.id %>/edit">编辑</a>
+                  <form method="post" action="/users/<%= item.id %>/delete" data-confirm="确认删除账号“<%= item.username %>”吗？">
+                    <button class="button button-danger button-small" type="submit" <%= item.isCurrentUser ? 'disabled title="不能删除当前登录账号"' : '' %>>删除</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty-state">
+      <h2>还没有账号</h2>
+      <p>可以先创建一个后台账号。</p>
+      <a class="button button-primary" href="/users/new">创建账号</a>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

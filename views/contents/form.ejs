@@ -1,0 +1,138 @@
+<%
+  const contentValue = typeof content !== 'undefined' && content ? content : {};
+  const formSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const formCategories = Array.isArray(typeof categories !== 'undefined' ? categories : null) ? categories : [];
+  const formMedia = Array.isArray(typeof media !== 'undefined' ? media : null) ? media : [];
+  const editingContent = Boolean(contentValue.id);
+  const contentSiteId = contentValue.siteId || contentValue.site_id || (typeof site !== 'undefined' && site ? site.id : '') || (formSites[0] && formSites[0].id) || '';
+  const contentRenderMode = contentValue.renderMode || contentValue.render_mode || 'template';
+  const contentSnapshotHtml = contentValue.sourceSnapshotHtml || contentValue.source_snapshot_html || '';
+  const hasMirrorSnapshot = Boolean(String(contentSnapshotHtml).trim());
+  const contentType = contentValue.contentType || contentValue.content_type || 'article';
+  let productData = {};
+  try {
+    productData = JSON.parse(contentValue.productDataJson || contentValue.product_data_json || '{}') || {};
+  } catch {
+    productData = {};
+  }
+%>
+<%- include('../partials/header', { pageTitle: editingContent ? '编辑内容' : '新建内容' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">EDITOR</p>
+    <h1><%= editingContent ? '编辑内容' : '新建内容' %></h1>
+    <p>正文支持保存清理后的 HTML，可用于模板渲染与静态生成。</p>
+  </div>
+  <a class="button button-quiet" href="<%= contentSiteId ? `/sites/${contentSiteId}/contents` : '/sites' %>">返回列表</a>
+</div>
+<form class="editor-layout" method="post" action="<%= editingContent ? `/contents/${contentValue.id}` : (contentSiteId ? `/sites/${contentSiteId}/contents` : '/contents') %>">
+  <section class="panel form-panel editor-main">
+    <div class="field">
+      <label for="title">标题 <span aria-hidden="true">*</span></label>
+      <input class="title-input" id="title" name="title" value="<%= contentValue.title || '' %>" required maxlength="200">
+    </div>
+    <div class="form-grid">
+      <div class="field">
+        <label for="slug">页面别名</label>
+        <input id="slug" name="slug" value="<%= contentValue.slug || '' %>" pattern="[A-Za-z0-9_-]+" placeholder="自动根据标题生成">
+        <small>用于静态 HTML 文件名。</small>
+      </div>
+      <div class="field">
+        <label for="sourceName">来源名称</label>
+        <input id="sourceName" name="sourceName" value="<%= contentValue.sourceName || contentValue.source_name || '' %>" maxlength="120" placeholder="原创或来源网站名称">
+      </div>
+      <div class="field field-span">
+        <label for="sourceUrl">来源网址</label>
+        <input id="sourceUrl" name="sourceUrl" value="<%= contentValue.sourceUrl || contentValue.source_url || '' %>" type="url" placeholder="https://...">
+      </div>
+      <div class="field field-span">
+        <label for="summary">摘要</label>
+        <textarea id="summary" name="summary" rows="4" maxlength="1000"><%= contentValue.summary || '' %></textarea>
+      </div>
+      <div class="field field-span">
+        <div class="label-row">
+          <label for="bodyHtml">正文 HTML <span aria-hidden="true">*</span></label>
+          <small>仅保留安全标签和属性。</small>
+        </div>
+        <textarea class="code-editor" id="bodyHtml" name="bodyHtml" rows="20" required spellcheck="false" placeholder="&lt;p&gt;在这里输入正文...&lt;/p&gt;"><%= contentValue.bodyHtml || contentValue.body_html || '' %></textarea>
+      </div>
+      <% if (contentType === 'product') { %>
+        <div class="field field-span">
+          <div class="label-row">
+            <label>商品信息</label>
+            <small>商品采集字段与图片会随同一来源链接同步更新，正文 HTML 仍可手动修改。</small>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <% [['来源分类', productData.categorySource && productData.categorySource.path], ['品牌', productData.brand], ['货号', productData.sku], ['价格', productData.price], ['销量', productData.sales], ['库存', productData.stock], ['供应商', productData.supplier], ['销售单位', productData.unit], ['货期', productData.delivery], ['支付方式', productData.payment]].filter(([, value]) => value).forEach(([label, value]) => { %>
+                  <tr><th><%= label %></th><td><%= value %></td></tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          <% if (Array.isArray(productData.images) && productData.images.length) { %>
+            <div class="product-data-images">
+              <% productData.images.slice(0, 12).forEach((image) => { %><img src="<%= image.url %>" alt="<%= image.alt || contentValue.title %>" loading="lazy"><% }) %>
+            </div>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+  </section>
+  <aside class="panel form-panel editor-side">
+    <h2>发布设置</h2>
+    <% if (editingContent && contentRenderMode === 'mirror' && hasMirrorSnapshot) { %>
+      <div class="mirror-maintenance-callout">
+        <span aria-hidden="true">ℹ</span>
+        <div>
+          <strong>这是原站镜像页面</strong>
+          <p>如果需要修改原页面中的文字或图片，可以在保留版式的情况下单独维护。</p>
+          <a class="button button-secondary button-block" href="/contents/<%= contentValue.id %>/mirror-edit">维护原页面</a>
+        </div>
+      </div>
+    <% } %>
+    <div class="field">
+      <label for="siteId">所属站点 <span aria-hidden="true">*</span></label>
+      <select id="siteId" name="siteId" required>
+        <option value="">请选择站点</option>
+        <% formSites.forEach((item) => { %><option value="<%= item.id %>" <%= String(contentValue.siteId || contentValue.site_id || '') === String(item.id) ? 'selected' : '' %>><%= item.name %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="categoryId">所属栏目</label>
+      <select id="categoryId" name="categoryId">
+        <option value="">未分类</option>
+        <% formCategories.forEach((item) => { %><option value="<%= item.id %>" <%= String(contentValue.categoryId || contentValue.category_id || '') === String(item.id) ? 'selected' : '' %>><%= item.name %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="coverMediaId">封面媒体</label>
+      <select id="coverMediaId" name="coverMediaId">
+        <option value="">不使用封面</option>
+        <% formMedia.forEach((item) => { %><option value="<%= item.id %>" <%= String(contentValue.coverMediaId || contentValue.cover_media_id || '') === String(item.id) ? 'selected' : '' %>><%= item.originalName || item.original_name || item.filename || `媒体 #${item.id}` %></option><% }) %>
+      </select>
+      <small><a href="<%= contentSiteId ? `/sites/${contentSiteId}/media` : '/sites' %>">前往媒体库上传文件</a></small>
+    </div>
+    <div class="field">
+      <label for="renderMode">发布模式</label>
+      <select id="renderMode" name="renderMode" data-render-mode-select data-has-mirror-snapshot="<%= hasMirrorSnapshot ? 'true' : 'false' %>">
+        <option value="template" <%= contentRenderMode !== 'mirror' ? 'selected' : '' %>>模板渲染</option>
+        <option value="mirror" <%= contentRenderMode === 'mirror' ? 'selected' : '' %>>原站镜像</option>
+      </select>
+      <small>模板模式使用 CMS 内容模板；镜像模式使用采集时保存的原网页快照。</small>
+    </div>
+    <div class="field">
+      <label for="status">发布状态</label>
+      <select id="status" name="status">
+        <option value="draft" <%= contentValue.status !== 'published' ? 'selected' : '' %>>草稿</option>
+        <option value="published" <%= contentValue.status === 'published' ? 'selected' : '' %>>已发布</option>
+      </select>
+    </div>
+    <div class="form-actions form-actions-stacked">
+      <a class="button button-quiet button-block" href="<%= contentSiteId ? `/sites/${contentSiteId}/contents` : '/sites' %>">取消</a>
+      <button class="button button-primary button-block" type="submit"><%= editingContent ? '保存内容' : '创建内容' %></button>
+    </div>
+  </aside>
+</form>
+<%- include('../partials/footer') %>

@@ -1,0 +1,62 @@
+<%
+  const userValue = typeof user !== 'undefined' && user ? user : {};
+  const editing = Boolean(userValue.id);
+  const formSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) ? sites : [];
+  const formRoles = Array.isArray(typeof roleOptions !== 'undefined' ? roleOptions : null) ? roleOptions : [];
+  const selectedRole = userValue.role || 'editor';
+  const selectedSiteId = userValue.siteId || userValue.site_id || '';
+%>
+<%- include('../partials/header', { pageTitle: editing ? '编辑账号' : '新建账号' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ACCOUNT SETTINGS</p>
+    <h1><%= editing ? '编辑账号' : '新建账号' %></h1>
+    <p>设置账号基础信息、登录密码、角色权限和站点绑定。</p>
+  </div>
+  <a class="button button-quiet" href="/users">返回账号列表</a>
+</div>
+<form class="panel form-panel" method="post" action="<%= editing ? `/users/${userValue.id}` : '/users' %>">
+  <div class="form-grid">
+    <div class="field">
+      <label for="username">账号 <span aria-hidden="true">*</span></label>
+      <input id="username" name="username" value="<%= userValue.username || '' %>" required maxlength="191" autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="displayName">显示名称</label>
+      <input id="displayName" name="displayName" value="<%= userValue.displayName || userValue.display_name || '' %>" maxlength="255" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="role">角色权限</label>
+      <select id="role" name="role">
+        <% formRoles.forEach((item) => { %>
+          <option value="<%= item.value %>" <%= selectedRole === item.value ? 'selected' : '' %>><%= item.label %></option>
+        <% }) %>
+      </select>
+      <small>超管拥有账号管理权限；站点管理员和内容编辑不显示账号管理入口。</small>
+    </div>
+    <div class="field">
+      <label for="siteId">绑定站点</label>
+      <select id="siteId" name="siteId">
+        <option value="">不绑定站点</option>
+        <% formSites.forEach((item) => { %>
+          <option value="<%= item.id %>" <%= String(selectedSiteId) === String(item.id) ? 'selected' : '' %>><%= item.name %></option>
+        <% }) %>
+      </select>
+      <small>超管会自动忽略站点绑定。</small>
+    </div>
+    <div class="field">
+      <label for="password"><%= editing ? '新密码' : '密码' %><% if (!editing) { %> <span aria-hidden="true">*</span><% } %></label>
+      <input id="password" name="password" type="password" autocomplete="new-password" <%= editing ? '' : 'required' %>>
+      <% if (editing) { %><small>不填写则保持原密码。</small><% } %>
+    </div>
+    <div class="field">
+      <label for="confirmPassword"><%= editing ? '确认新密码' : '确认密码' %><% if (!editing) { %> <span aria-hidden="true">*</span><% } %></label>
+      <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" <%= editing ? '' : 'required' %>>
+    </div>
+  </div>
+  <div class="form-actions">
+    <a class="button button-quiet" href="/users">取消</a>
+    <button class="button button-primary" type="submit"><%= editing ? '保存账号' : '创建账号' %></button>
+  </div>
+</form>
+<%- include('../partials/footer') %>

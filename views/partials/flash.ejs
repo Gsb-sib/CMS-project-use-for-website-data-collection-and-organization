@@ -1,0 +1,13 @@
+<%
+  const flashValue = typeof message !== 'undefined' ? message : null;
+  const pageError = typeof error !== 'undefined' ? error : null;
+  const errorText = typeof pageError === 'string' ? pageError : pageError && (pageError.publicMessage || pageError.message);
+  const flashText = (typeof flashValue === 'string' ? flashValue : flashValue && (flashValue.text || flashValue.message)) || errorText;
+  const flashType = errorText ? 'error' : (flashValue && typeof flashValue === 'object' && flashValue.type ? flashValue.type : 'success');
+%>
+<% if (flashText && !(typeof suppressFlash !== 'undefined' && suppressFlash)) { %>
+  <div class="flash flash-<%= flashType %>" role="<%= flashType === 'error' ? 'alert' : 'status' %>" data-flash>
+    <span><%= flashText %></span>
+    <button type="button" class="flash-close" aria-label="关闭提示" data-flash-close>×</button>
+  </div>
+<% } %>

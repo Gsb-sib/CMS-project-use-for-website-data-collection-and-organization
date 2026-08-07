@@ -1,0 +1,58 @@
+<%
+  const categoryValue = typeof category !== 'undefined' && category ? category : {};
+  const categorySites = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const categoryOptions = Array.isArray(typeof categories !== 'undefined' ? categories : null) ? categories : [];
+  const editingCategory = Boolean(categoryValue.id);
+  const activeSiteId = categoryValue.siteId || categoryValue.site_id || (typeof site !== 'undefined' && site ? site.id : '') || (categorySites[0] && categorySites[0].id) || '';
+%>
+<%- include('../partials/header', { pageTitle: editingCategory ? '编辑栏目' : '新增栏目' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">MENU STRUCTURE</p>
+    <h1><%= editingCategory ? '编辑栏目' : '新增栏目' %></h1>
+    <p>栏目别名用于生成稳定的静态页面路径。</p>
+  </div>
+  <a class="button button-quiet" href="<%= activeSiteId ? `/sites/${activeSiteId}/categories` : '/sites' %>">返回列表</a>
+</div>
+<form class="panel form-panel" method="post" action="<%= editingCategory ? `/categories/${categoryValue.id}` : (activeSiteId ? `/sites/${activeSiteId}/categories` : '/categories') %>">
+  <div class="form-grid">
+    <div class="field">
+      <label for="siteId">所属站点 <span aria-hidden="true">*</span></label>
+      <select id="siteId" name="siteId" required>
+        <option value="">请选择站点</option>
+        <% categorySites.forEach((item) => { %><option value="<%= item.id %>" <%= String(activeSiteId) === String(item.id) ? 'selected' : '' %>><%= item.name %></option><% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="parentId">上级栏目</label>
+      <select id="parentId" name="parentId">
+        <option value="">无（顶级栏目）</option>
+        <% categoryOptions.filter((item) => String(item.id) !== String(categoryValue.id || '')).forEach((item) => { %>
+          <option value="<%= item.id %>" <%= String(categoryValue.parentId || categoryValue.parent_id || '') === String(item.id) ? 'selected' : '' %>><%= item.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="name">栏目名称 <span aria-hidden="true">*</span></label>
+      <input id="name" name="name" value="<%= categoryValue.name || '' %>" required maxlength="100">
+    </div>
+    <div class="field">
+      <label for="slug">唯一别名 <span aria-hidden="true">*</span></label>
+      <input id="slug" name="slug" value="<%= categoryValue.slug || '' %>" required pattern="[A-Za-z0-9_-]+" placeholder="news">
+      <small>只允许字母、数字、短横线和下划线。</small>
+    </div>
+    <div class="field">
+      <label for="sortOrder">排序</label>
+      <input id="sortOrder" name="sortOrder" type="number" value="<%= categoryValue.sortOrder ?? categoryValue.sort_order ?? 0 %>" min="0" step="1">
+    </div>
+    <div class="field checkbox-field">
+      <input id="isVisible" name="isVisible" type="checkbox" value="1" <%= (categoryValue.isVisible ?? categoryValue.is_visible ?? true) ? 'checked' : '' %>>
+      <label for="isVisible">在网站菜单中显示</label>
+    </div>
+  </div>
+  <div class="form-actions">
+    <a class="button button-quiet" href="<%= activeSiteId ? `/sites/${activeSiteId}/categories` : '/sites' %>">取消</a>
+    <button class="button button-primary" type="submit"><%= editingCategory ? '保存修改' : '创建栏目' %></button>
+  </div>
+</form>
+<%- include('../partials/footer') %>

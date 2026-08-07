@@ -1,0 +1,52 @@
+<% const siteRows = Array.isArray(typeof sites !== 'undefined' ? sites : null) ? sites : []; %>
+<%- include('../partials/header', { pageTitle: '站点管理' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">SITES</p>
+    <h1>站点管理</h1>
+    <p>管理每个网站的基础信息、域名和静态输出位置。</p>
+  </div>
+  <a class="button button-primary" href="/sites/new">新建站点</a>
+</div>
+<section class="panel">
+  <% if (siteRows.length) { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>站点</th>
+            <th>域名</th>
+            <th>输出目录</th>
+            <th class="actions-column">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% siteRows.forEach((item) => { %>
+            <tr>
+              <td><strong><%= item.name %></strong><small class="table-note"><%= item.description || '暂无说明' %></small></td>
+              <td><%= item.domain || '未配置' %></td>
+              <td><code><%= item.outputDir || item.output_dir || '未配置' %></code></td>
+              <td>
+                <div class="row-actions">
+                  <a class="button button-secondary button-small" href="/preview/<%= item.id %>/" target="_blank" rel="noopener">预览</a>
+                  <a class="button button-quiet button-small" href="/sites/<%= item.id %>/edit">编辑</a>
+                  <form method="post" action="/sites/<%= item.id %>/delete" data-confirm="确认删除站点“<%= item.name %>”吗？关联数据可能同时被删除。">
+                    <button class="button button-danger button-small" type="submit">删除</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } else { %>
+    <div class="empty-state">
+      <span aria-hidden="true">＋</span>
+      <h2>还没有站点</h2>
+      <p>先创建一个站点，再继续配置栏目、内容和模板。</p>
+      <a class="button button-primary" href="/sites/new">创建第一个站点</a>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

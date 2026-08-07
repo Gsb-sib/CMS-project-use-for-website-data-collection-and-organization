@@ -1,0 +1,17 @@
+<%
+  const errorValue = typeof error !== 'undefined' && error ? error : {};
+  const statusValue = (typeof status !== 'undefined' && status) || errorValue.status || errorValue.statusCode || 500;
+  const errorMessage = typeof errorValue === 'string' ? errorValue : (errorValue.publicMessage || errorValue.message || '处理请求时发生了意外错误，请稍后重试。');
+%>
+<%- include('partials/header', { pageTitle: `错误 ${statusValue}`, suppressFlash: true }) %>
+<section class="panel error-card">
+  <span class="error-code"><%= statusValue %></span>
+  <p class="eyebrow">REQUEST ERROR</p>
+  <h1><%= statusValue === 404 ? '页面不存在' : statusValue === 403 ? '无权访问' : '暂时无法完成操作' %></h1>
+  <p><%= errorMessage %></p>
+  <div class="empty-actions">
+    <a class="button button-primary" href="/">返回工作台</a>
+    <button class="button button-quiet" type="button" data-history-back>返回上一页</button>
+  </div>
+</section>
+<%- include('partials/footer') %>

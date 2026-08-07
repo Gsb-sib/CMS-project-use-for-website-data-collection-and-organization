@@ -1,0 +1,53 @@
+<%
+  const templateValue = typeof template !== 'undefined' && template ? template : {};
+  const templateSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const templateSite = typeof site !== 'undefined' && site ? site : null;
+  const templateSiteId = templateSite ? templateSite.id : (templateSites[0] && templateSites[0].id) || '';
+  const templateHomeId = templateValue.homeMirrorContentId || templateValue.home_mirror_content_id || '';
+  const templateContent = templateValue.contentTemplate || templateValue.content_template || '';
+%>
+<%- include('../partials/header', { pageTitle: '模板管理' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">TEMPLATES</p>
+    <h1>模板管理</h1>
+    <p>为不同站点配置首页、列表页、内容页与镜像维护模板。</p>
+  </div>
+</div>
+<nav class="site-tabs" aria-label="切换站点">
+  <span>站点：</span>
+  <% templateSites.forEach((item) => { %>
+    <a href="/sites/<%= item.id %>/templates" class="<%= String(templateSiteId) === String(item.id) ? 'active' : '' %>" <%- String(templateSiteId) === String(item.id) ? 'aria-current="page"' : '' %>><%= item.name %></a>
+  <% }) %>
+</nav>
+<section class="panel">
+  <% if (!templateSiteId) { %>
+    <div class="empty-state">
+      <span aria-hidden="true">＋</span>
+      <h2>请选择站点</h2>
+      <p>选择站点后即可编辑对应的模板。</p>
+    </div>
+  <% } else { %>
+    <form class="stack-form" method="post" action="/templates/<%= templateSiteId %>">
+      <input type="hidden" name="siteId" value="<%= templateSiteId %>">
+      <div class="field">
+        <label for="homeTemplate">首页模板</label>
+        <textarea id="homeTemplate" name="homeTemplate" rows="14"><%= templateValue.homeTemplate || templateValue.home_template || '' %></textarea>
+      </div>
+      <div class="field">
+        <label for="contentTemplate">内容模板</label>
+        <textarea id="contentTemplate" name="contentTemplate" rows="14"><%= templateContent %></textarea>
+      </div>
+      <div class="field">
+        <label for="homeMirrorContentId">首页对应内容</label>
+        <input id="homeMirrorContentId" name="homeMirrorContentId" type="number" value="<%= templateHomeId %>" min="0" step="1">
+        <small>用于把指定内容设为站点首页镜像。</small>
+      </div>
+      <div class="form-actions">
+        <a class="button button-quiet" href="/sites/<%= templateSiteId %>/templates">取消</a>
+        <button class="button button-primary" type="submit">保存模板</button>
+      </div>
+    </form>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

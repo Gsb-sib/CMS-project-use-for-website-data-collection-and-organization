@@ -1,0 +1,113 @@
+<%
+  const mediaRows = Array.isArray(typeof media !== 'undefined' ? media : null) ? media : (Array.isArray(typeof items !== 'undefined' ? items : null) ? items : []);
+  const mediaSites = Array.isArray(typeof sites !== 'undefined' ? sites : null) && sites.length ? sites : (typeof site !== 'undefined' && site ? [site] : []);
+  const mediaSiteId = typeof site !== 'undefined' && site ? site.id : (mediaSites[0] && mediaSites[0].id) || '';
+  const mediaLabel = (item) => {
+    const candidate = item.originalName || item.original_name || item.filename || item.fileName || '';
+    if (!candidate) return `媒体 #${item.id}`;
+    if (candidate.length > 28) return `${candidate.slice(0, 12)}…${candidate.slice(-8)}`;
+    return candidate;
+  };
+%>
+<%- include('../partials/header', { pageTitle: '媒体管理' }) %>
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">MEDIA LIBRARY</p>
+    <h1>图片与小视频</h1>
+    <p>文件按站点隔离保存，可作为内容封面或嵌入正文。</p>
+  </div>
+</div>
+<nav class="site-tabs" aria-label="切换站点"><span>站点：</span><% mediaSites.forEach((item) => { %><a href="/sites/<%= item.id %>/media" class="<%= String(mediaSiteId) === String(item.id) ? 'active' : '' %>" <%- String(mediaSiteId) === String(item.id) ? 'aria-current="page"' : '' %>><%= item.name %></a><% }) %></nav>
+<form class="panel upload-panel" method="post" action="<%= mediaSiteId ? `/sites/${mediaSiteId}/media` : '/media' %>" enctype="multipart/form-data">
+  <div class="field">
+    <label for="mediaSiteId">所属站点</label>
+    <input id="mediaSiteId" value="<%= (typeof site !== 'undefined' && site && site.name) || (mediaSites.find((item) => String(item.id) === String(mediaSiteId)) || {}).name || '当前站点' %>" disabled>
+    <input name="siteId" type="hidden" value="<%= mediaSiteId %>">
+  </div>
+  <div class="field file-field">
+    <label for="mediaFile">选择图片或小视频 <span aria-hidden="true">*</span></label>
+    <input id="mediaFile" name="file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime,.mov" required>
+    <small>支持 JPG、PNG、GIF、WebP、MP4、WebM 和 MOV。</small>
+  </div>
+  <button class="button button-primary" type="submit">上传到媒体库</button>
+</form>
+<section class="panel">
+  <% if (mediaRows.length) { %>
+    <div class="media-grid">
+      <% mediaRows.forEach((item) => {
+        const mime = item.mimeType || item.mime_type || '';
+        const rawMediaPath = item.url || item.path || item.publicPath || item.public_path || item.relativePath || item.relative_path || '';
+        const mediaUrl = rawMediaPath && !rawMediaPath.startsWith('/') && !/^https?:\/\//i.test(rawMediaPath) ? `/uploads/${String(rawMediaPath).replaceAll('\\', '/')}` : rawMediaPath;
+        const isVideo = mime.startsWith('video/') || /\.(mp4|webm)$/i.test(mediaUrl);
+        const hasFile = item.fileExists !== false;
+        const label = mediaLabel(item);
+      %>
+        <article class="media-card">
+          <div class="media-preview" data-media-preview>
+            <% if (!hasFile) { %>
+              <div class="media-preview-missing">
+                <span aria-hidden="true">＋</span>
+                <strong>文件缺失</strong>
+              </div>
+            <% } else if (isVideo) { %>
+              <video controls preload="metadata" data-media-video>
+                <source src="<%= mediaUrl %>" type="<%= mime %>">
+                浏览器不支持视频预览。
+              </video>
+            <% } else if (mediaUrl) { %>
+              <img src="<%= mediaUrl %>" alt="<%= label %>" loading="lazy" data-media-image onerror="if (!this.dataset.fallbackApplied) { this.dataset.fallbackApplied='1'; this.src='data:image/svg+xml;charset=UTF-8,<svg xmlns=&quot;http://www.w3.org/2000/svg&quot; viewBox=&quot;0 0 480 300&quot;><rect width=&quot;480&quot; height=&quot;300&quot; rx=&quot;14&quot; fill=&quot;%23eef2ef&quot;/><text x=&quot;32&quot; y=&quot;122&quot; fill=&quot;%235f6f69&quot; font-family=&quot;PingFang SC, Microsoft YaHei, sans-serif&quot; font-size=&quot;30&quot; font-weight=&quot;700&quot;>媒体文件不可用</text><text x=&quot;32&quot; y=&quot;168&quot; fill=&quot;%237a8a83&quot; font-family=&quot;PingFang SC, Microsoft YaHei, sans-serif&quot; font-size=&quot;20&quot;>原始文件缺失或地址失效</text></svg>'; this.alt='媒体文件不可用'; this.classList.add('is-broken'); }">
+            <% } else { %>
+              <div class="media-preview-missing">
+                <span aria-hidden="true">＋</span>
+                <strong>没有可预览文件</strong>
+              </div>
+            <% } %>
+          </div>
+          <div class="media-meta">
+            <strong title="<%= item.originalName || item.original_name || item.filename || item.fileName || '' %>"><%= label %></strong>
+            <small><%= item.siteName || item.site_name || mime || '媒体文件' %></small>
+            <div class="row-actions">
+              <% if (mediaUrl) { %><a class="button button-quiet button-small" href="<%= mediaUrl %>" target="_blank" rel="noopener">查看</a><% } %>
+            </div>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+    <script>
+      (() => {
+        const placeholder = (title, subtitle) => `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+            <rect width="480" height="300" rx="14" fill="#eef2ef"/>
+            <text x="32" y="122" fill="#5f6f69" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="30" font-weight="700">${title}</text>
+            <text x="32" y="168" fill="#7a8a83" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="20">${subtitle}</text>
+          </svg>
+        `)}`;
+        document.querySelectorAll('[data-media-image]').forEach((img) => {
+          img.addEventListener('error', () => {
+            if (img.dataset.fallbackApplied) return;
+            img.dataset.fallbackApplied = '1';
+            img.src = placeholder('媒体文件不可用', '原始文件缺失或地址失效');
+            img.alt = '媒体文件不可用';
+            img.classList.add('is-broken');
+          });
+        });
+        document.querySelectorAll('[data-media-video]').forEach((video) => {
+          video.addEventListener('error', () => {
+            if (video.dataset.fallbackApplied) return;
+            video.dataset.fallbackApplied = '1';
+            const wrapper = video.closest('[data-media-preview]');
+            if (!wrapper) return;
+            wrapper.innerHTML = '<div class="media-preview-missing"><span aria-hidden="true">＋</span><strong>视频文件不可用</strong></div>';
+          });
+        });
+      })();
+    </script>
+  <% } else { %>
+    <div class="empty-state">
+      <span aria-hidden="true">＋</span>
+      <h2>媒体库为空</h2>
+      <p>选择站点并上传第一张图片或小视频。</p>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

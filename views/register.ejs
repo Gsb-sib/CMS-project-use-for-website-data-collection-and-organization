@@ -1,0 +1,56 @@
+<%- include('partials/header', { pageTitle: '注册账号' }) %>
+<section class="auth-card" aria-labelledby="register-title">
+  <div class="auth-brand">
+    <span class="brand-mark brand-mark-large" aria-hidden="true">R</span>
+    <div>
+      <p class="eyebrow">ACCOUNT</p>
+      <h1 id="register-title">注册账号</h1>
+      <p>创建新账号后即可登录，角色可选。</p>
+    </div>
+  </div>
+  <form class="stack-form" method="post" action="/register">
+    <input type="hidden" name="next" value="<%= typeof next !== 'undefined' ? next : '/login' %>">
+    <div class="field">
+      <label for="username">账号</label>
+      <input id="username" name="username" type="text" autocomplete="username" required>
+    </div>
+    <div class="field">
+      <label for="displayName">显示名称</label>
+      <input id="displayName" name="displayName" type="text" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="role">角色</label>
+      <select id="role" name="role">
+        <% (typeof roleOptions !== 'undefined' ? roleOptions : []).forEach((item) => { %>
+          <option value="<%= item.value %>"><%= item.label %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required>
+    </div>
+    <div class="field">
+      <label for="confirmPassword">确认密码</label>
+      <input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required>
+    </div>
+    <button class="button button-primary button-block" type="submit">创建账号</button>
+  </form>
+  <div class="auth-links">
+    <a class="button button-secondary button-block" href="/login">返回登录</a>
+  </div>
+  <section class="sample-accounts" aria-label="示例账号">
+    <h2>可直接登录的示例账号</h2>
+    <div class="sample-account-grid">
+      <% (typeof demoAccounts !== 'undefined' ? demoAccounts : []).forEach((account) => { %>
+        <article class="sample-account">
+          <strong><%= account.displayName %></strong>
+          <p><span>账号</span><code><%= account.username %></code></p>
+          <p><span>密码</span><code><%= account.password %></code></p>
+          <p><span>角色</span><%= account.roleLabel %></p>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+</section>
+<%- include('partials/footer') %>

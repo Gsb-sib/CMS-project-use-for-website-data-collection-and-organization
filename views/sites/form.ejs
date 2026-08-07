@@ -1,0 +1,36 @@
+<%
+  const siteValue = typeof site !== 'undefined' && site ? site : {};
+  const editing = Boolean(siteValue.id);
+%>
+<%- include('../partials/header', { pageTitle: editing ? '编辑站点' : '新增站点' }) %>
+<div class="page-heading">
+  <div><p class="eyebrow">SITE SETTINGS</p><h1><%= editing ? '编辑站点' : '新增站点' %></h1><p>输出目录必须位于系统允许的静态发布根目录内。</p></div>
+  <a class="button button-quiet" href="/sites">返回站点列表</a>
+</div>
+<form class="panel form-panel" method="post" action="<%= editing ? `/sites/${siteValue.id}` : '/sites' %>">
+  <div class="form-grid">
+    <div class="field">
+      <label for="name">站点名称 <span aria-hidden="true">*</span></label>
+      <input id="name" name="name" value="<%= siteValue.name || '' %>" required maxlength="100">
+    </div>
+    <div class="field">
+      <label for="domain">站点域名</label>
+      <input id="domain" name="domain" value="<%= siteValue.domain || '' %>" placeholder="https://www.example.com" inputmode="url">
+      <small>用于生成模板链接，可暂时不填。</small>
+    </div>
+    <div class="field field-span">
+      <label for="description">站点说明</label>
+      <textarea id="description" name="description" rows="4" maxlength="500"><%= siteValue.description || '' %></textarea>
+    </div>
+    <div class="field field-span">
+      <label for="outputDir">静态输出目录 <span aria-hidden="true">*</span></label>
+      <input id="outputDir" name="outputDir" value="<%= siteValue.outputDir || siteValue.output_dir || '' %>" placeholder="my-site" required>
+      <small>建议填写站点专属子目录，例如 <code>company-site</code>。</small>
+    </div>
+  </div>
+  <div class="form-actions">
+    <a class="button button-quiet" href="/sites">取消</a>
+    <button class="button button-primary" type="submit"><%= editing ? '保存修改' : '创建站点' %></button>
+  </div>
+</form>
+<%- include('../partials/footer') %>

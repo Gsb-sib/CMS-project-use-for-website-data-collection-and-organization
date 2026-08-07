@@ -1,0 +1,40 @@
+﻿<%- include('partials/header', { pageTitle: '管理员登录' }) %>
+<section class="auth-card" aria-labelledby="login-title">
+  <div class="auth-brand">
+    <span class="brand-mark brand-mark-large" aria-hidden="true">C</span>
+    <div>
+      <p class="eyebrow">CONTENT OPERATIONS</p>
+      <h1 id="login-title">登录 CMS</h1>
+      <p>统一管理站点、栏目、内容、模板、媒体、采集和静态发布。</p>
+    </div>
+  </div>
+  <form class="stack-form" method="post" action="/login">
+    <input type="hidden" name="next" value="<%= typeof next !== 'undefined' ? next : '/' %>">
+    <div class="field">
+      <label for="username">账号</label>
+      <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+    </div>
+    <div class="field">
+      <label for="password">密码</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="button button-primary button-block" type="submit">登录</button>
+  </form>
+  <div class="auth-links">
+    <a class="button button-secondary button-block" href="<%= typeof registerUrl !== 'undefined' && registerUrl ? registerUrl : '/register' %>">注册新账号</a>
+  </div>
+  <section class="sample-accounts" aria-label="示例账号">
+    <h2>可直接登录的示例账号</h2>
+    <div class="sample-account-grid">
+      <% (typeof demoAccounts !== 'undefined' ? demoAccounts : []).forEach((account) => { %>
+        <article class="sample-account">
+          <strong><%= account.displayName %></strong>
+          <p><span>账号</span><code><%= account.username %></code></p>
+          <p><span>密码</span><code><%= account.password %></code></p>
+          <p><span>角色</span><%= account.roleLabel %></p>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+</section>
+<%- include('partials/footer') %>

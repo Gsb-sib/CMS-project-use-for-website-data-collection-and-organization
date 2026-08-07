@@ -1,0 +1,42 @@
+{
+  "name": "cms-ai-cms",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Self-hosted CMS for legacy website migration, AI-assisted extraction, mirror editing, and static publishing.",
+  "keywords": [
+    "cms",
+    "static-site-generator",
+    "website-migration",
+    "crawler",
+    "mirror-preview",
+    "mysql",
+    "vue",
+    "element-plus",
+    "chinese-cms"
+  ],
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test --test-reporter=spec \"tests/*.test.js\"",
+    "check": "node --check src/server.js && node --test --test-reporter=spec \"tests/*.test.js\"",
+    "build:frontend": "npm --prefix frontend run build",
+    "migrate:mysql": "node scripts/migrate-sqlite-to-mysql.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "cheerio": "^1.1.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^17.4.2",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "handlebars": "^4.7.8",
+    "multer": "^2.0.1",
+    "mysql2": "^3.14.0",
+    "sanitize-html": "^2.17.0",
+    "slugify": "^1.6.6"
+  }
+}

@@ -1,0 +1,114 @@
+<%- include('../partials/header', { pageTitle: '全站统一标签' }) %>
+
+<div class="page-heading mirror-search-heading">
+  <div>
+    <p class="eyebrow">GLOBAL LINK LABELS</p>
+    <h1>全站统一链接标签</h1>
+    <p>同名链接只维护一份规则，一次修改即可同步全部已采集页面。</p>
+  </div>
+  <a class="button button-quiet" href="/sites/<%= site.id %>/contents">返回内容管理</a>
+</div>
+
+<section class="panel mirror-global-search-panel">
+  <form class="mirror-global-search-form" method="get" action="/sites/<%= site.id %>/mirror-search">
+    <div class="field">
+      <label for="globalMirrorQuery">搜索全站链接标签</label>
+      <div class="mirror-global-search-input">
+        <input id="globalMirrorQuery" name="q" type="search" value="<%= query %>" maxlength="200" placeholder="输入菜单文字或新闻标题，例如：粤港澳" autofocus>
+        <button class="button button-primary" type="submit">搜索标签</button>
+      </div>
+      <small>当前从 <%= mirrorPageCount %> 个已采集镜像页面中识别链接。相同原文字会自动合并为一组。</small>
+    </div>
+  </form>
+</section>
+
+<% if (query) { %>
+  <div class="mirror-global-result-summary">
+    <p>找到 <strong><%= totalGroups %></strong> 组统一标签，共出现在 <strong><%= totalOccurrences %></strong> 个页面位置。</p>
+    <% if (truncated) { %><span>仅显示前 <%= groups.length %> 组，请增加关键词缩小范围。</span><% } %>
+  </div>
+
+  <% if (groups.length) { %>
+    <div class="mirror-global-results">
+      <% groups.forEach((group) => { %>
+        <article class="mirror-global-result" id="label-<%= group.sourceKey %>">
+          <header class="mirror-global-result-header">
+            <div>
+              <div class="mirror-global-page-badges">
+                <span class="badge badge-mirror">全站同步标签</span>
+                <span class="badge <%= group.isVisible ? 'badge-success' : 'badge-warning' %>"><%= group.isVisible ? '正在显示' : '已隐藏' %></span>
+                <% if (group.rule) { %><span class="badge badge-warning">已设置统一规则</span><% } %>
+              </div>
+              <h2><%= group.labelText %></h2>
+              <p class="mirror-global-block-meta">原始标签：<%= group.sourceText %> · 出现 <%= group.occurrences.length %> 次</p>
+            </div>
+          </header>
+
+          <div class="mirror-label-occurrences">
+            <h3>出现位置</h3>
+            <div class="mirror-label-occurrence-list">
+              <% group.occurrences.forEach(({ content, block }) => { %>
+                <div class="mirror-label-occurrence">
+                  <div>
+                    <strong><%= content.title %></strong>
+                    <span>页面 #<%= content.id %> · &lt;<%= block.tag || 'text' %>&gt; · <%= content.sourceUrl || '无来源网址' %></span>
+                  </div>
+                  <div class="mirror-label-occurrence-actions">
+                    <a class="button button-quiet button-small" href="/contents/<%= content.id %>/mirror-edit">完整维护页</a>
+                    <% if (content.status === 'published') { %><a class="button button-secondary button-small" href="/preview/<%= site.id %>/contents/<%= encodeURIComponent(content.slug) %>.html" target="_blank" rel="noopener">预览</a><% } %>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          </div>
+
+          <form class="mirror-global-edit-form" method="post" action="/sites/<%= site.id %>/link-label/<%= group.sourceKey %>">
+            <input type="hidden" name="q" value="<%= query %>">
+            <div class="form-grid mirror-label-rule-grid">
+              <div class="field">
+                <label for="label-text-<%= group.sourceKey %>">全站统一文字</label>
+                <input id="label-text-<%= group.sourceKey %>" name="labelText" type="text" maxlength="500" value="<%= group.labelText %>" required>
+                <small>保存后，以上所有位置的同名标签都会使用这段文字。</small>
+              </div>
+              <div class="field">
+                <label for="label-target-<%= group.sourceKey %>">点击后打开的页面</label>
+                <select id="label-target-<%= group.sourceKey %>" name="targetContentId">
+                  <option value="">保持各位置原链接</option>
+                  <% targetContents.forEach((content) => { %>
+                    <option value="<%= content.id %>" <%= String(group.targetContentId || '') === String(content.id) ? 'selected' : '' %>>页面 #<%= content.id %> · <%= content.title %></option>
+                  <% }) %>
+                </select>
+                <small>选择后只替换链接目标，不移动标签位置，也不改变原版式。</small>
+              </div>
+            </div>
+            <div class="mirror-label-rule-actions">
+              <label class="switch-control">
+                <input type="checkbox" name="isVisible" value="1" <%= group.isVisible ? 'checked' : '' %>>
+                <span class="switch-track" aria-hidden="true"></span>
+                <span><strong>显示此标签</strong><small>关闭后，全站所有同名链接都会隐藏。</small></span>
+              </label>
+              <div>
+                <% if (group.rule) { %><button class="button button-quiet" type="submit" name="reset" value="1">恢复原始规则</button><% } %>
+                <button class="button button-primary" type="submit">全站同步并生成</button>
+              </div>
+            </div>
+          </form>
+        </article>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <section class="panel empty-state">
+      <span aria-hidden="true">⌕</span>
+      <h2>没有找到匹配的链接标签</h2>
+      <p>请缩短关键词，或者先通过“AI 采集”把目标子页面保存到当前站点。</p>
+    </section>
+  <% } %>
+<% } else { %>
+  <section class="panel empty-state mirror-global-empty">
+    <span aria-hidden="true">⌕</span>
+    <h2>搜索同名链接并统一维护</h2>
+    <p>搜索结果会把主页和子页面中的同名链接合并，修改一次即可同步文字、目标页面和显示状态。</p>
+  </section>
+<% } %>
+
+<%- include('../partials/footer') %>

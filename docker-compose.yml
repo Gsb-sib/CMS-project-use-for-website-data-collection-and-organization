@@ -1,0 +1,28 @@
+services:
+  cms:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      CMS_ADMIN_USER: ${CMS_ADMIN_USER:-admin}
+      CMS_ADMIN_PASSWORD: ${CMS_ADMIN_PASSWORD:?请在 .env 设置 CMS_ADMIN_PASSWORD}
+      CMS_SESSION_SECRET: ${CMS_SESSION_SECRET:?请在 .env 设置 CMS_SESSION_SECRET}
+      CMS_COOKIE_SECURE: ${CMS_COOKIE_SECURE:-false}
+      DB_CLIENT: mysql
+      MYSQL_HOST: ${MYSQL_HOST:-host.docker.internal}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-cms_project}
+      MYSQL_USER: ${MYSQL_USER:?请在 .env 设置 MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 设置 MYSQL_PASSWORD}
+      MYSQL_SSL: ${MYSQL_SSL:-false}
+      MYSQL_CONNECTION_LIMIT: ${MYSQL_CONNECTION_LIMIT:-10}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-}
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+      - ./generated-sites:/app/generated-sites
+    restart: unless-stopped
