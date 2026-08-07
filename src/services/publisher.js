@@ -27,6 +27,7 @@ const FALLBACK_CATEGORY_TEMPLATE = '<!doctype html><html lang="zh-CN"><meta char
 const MIRROR_SNAPSHOT_MARKER = '<!-- cms-mirror-snapshot -->';
 const PAGE_SIZE = 5000;
 const COMMERCE_PREVIEW_MAX_ASSETS = 600;
+const MAX_MIRROR_TOP_FALLBACKS = 24;
 
 Handlebars.registerHelper('formatDate', (value, locale = 'zh-CN') => {
   if (!value) return '';
@@ -271,6 +272,21 @@ function copyMissingMirrorHeadStyles($target, $source) {
   return changed;
 }
 
+function mirrorTopFallbackHtmls(homepageHtml, contents = []) {
+  const fallbacks = [];
+  const add = (value) => {
+    const html = String(value || '').trim();
+    if (!html || fallbacks.includes(html)) return;
+    fallbacks.push(html);
+  };
+  add(homepageHtml);
+  for (const content of contents) {
+    add(content?.sourceSnapshotHtml);
+    if (fallbacks.length >= MAX_MIRROR_TOP_FALLBACKS) break;
+  }
+  return fallbacks;
+}
+
 function restoreMirrorTopHtml(html, homepageHtml) {
   const targetHtml = String(html || '');
   const sourceHtmls = (Array.isArray(homepageHtml) ? homepageHtml : [homepageHtml])
@@ -284,21 +300,25 @@ function restoreMirrorTopHtml(html, homepageHtml) {
 
   const targetCandidates = mirrorTopCandidates($target);
   const targetHasVisibleTop = targetCandidates.some((element) => hasVisibleMirrorTopMarkup($target, element));
-  const sourceDocuments = sourceHtmls.map((sourceHtml) => ({
+  const parseSourceDocument = (sourceHtml) => ({
     document: cheerio.load(sourceHtml),
     html: sourceHtml,
-  }));
-  const primarySource = sourceDocuments[0];
-  let sourceDocumentsToUse = [primarySource];
+  });
+  const primarySource = parseSourceDocument(sourceHtmls[0]);
+  const sourceDocumentsToUse = [primarySource];
   const primaryCandidates = mirrorTopCandidates(primarySource.document);
   const primaryHasVisibleTop = primaryCandidates.some((element) => (
     hasVisibleMirrorTopMarkup(primarySource.document, element)
   ));
   if (!primaryHasVisibleTop && !targetHasVisibleTop) {
-    const fallbackSource = sourceDocuments.slice(1).find(({ document }) => (
-      mirrorTopCandidates(document).some((element) => hasVisibleMirrorTopMarkup(document, element))
-    ));
-    if (fallbackSource) sourceDocumentsToUse.push(fallbackSource);
+    for (const sourceHtml of sourceHtmls.slice(1, MAX_MIRROR_TOP_FALLBACKS)) {
+      const fallbackSource = parseSourceDocument(sourceHtml);
+      const hasVisibleTop = mirrorTopCandidates(fallbackSource.document)
+        .some((element) => hasVisibleMirrorTopMarkup(fallbackSource.document, element));
+      if (!hasVisibleTop) continue;
+      sourceDocumentsToUse.push(fallbackSource);
+      break;
+    }
   }
   const sourceCandidateIdentities = new Set();
   const sourceCandidates = sourceDocumentsToUse.flatMap(({ document }) => (
@@ -965,12 +985,7 @@ async function generateSite(siteId, options = {}) {
       && String(content.sourceSnapshotHtml || '').trim()
     ))
     || null;
-  const mirrorTopFallbackHtmls = [
-    homepageMirrorContent?.sourceSnapshotHtml,
-    ...allSiteContents
-      .filter((content) => content.renderMode === 'mirror' && String(content.sourceSnapshotHtml || '').trim())
-      .map((content) => content.sourceSnapshotHtml),
-  ];
+  const mirrorTopFallbacks = mirrorTopFallbackHtmls(homepageMirrorContent?.sourceSnapshotHtml, allSiteContents);
   const homeContext = await createContext(templateSet.site, { data, prefix: '' });
   await fs.mkdir(path.dirname(outputDir), { recursive: true });
   await fs.mkdir(temporaryDir, { recursive: false });
@@ -1007,7 +1022,7 @@ async function generateSite(siteId, options = {}) {
         )
       : renderHomePage(templateSet.homeTemplate, homeContext);
     if (previewHomepageContent) {
-      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbackHtmls);
+      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbacks);
       homeHtml = await prepareMirrorHtml(homeHtml, {
         outputDir: temporaryDir,
         content: previewHomepageContent,
@@ -1020,7 +1035,7 @@ async function generateSite(siteId, options = {}) {
         homeContentId: previewHomepageContent.id,
       });
     } else if (commerceShellContent) {
-      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbackHtmls);
+      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbacks);
       homeHtml = await prepareMirrorHtml(homeHtml, {
         outputDir: temporaryDir,
         content: commerceShellContent,
@@ -1037,7 +1052,7 @@ async function generateSite(siteId, options = {}) {
     if (!previewHomepageContent
       && !commerceShellContent
       && String(templateSet.homeTemplate || '').includes(MIRROR_SNAPSHOT_MARKER)) {
-      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbackHtmls);
+      homeHtml = restoreMirrorTopHtml(homeHtml, mirrorTopFallbacks);
       const sourceContent = allSiteContents.find((item) => item.id === templateSet.homeMirrorContentId);
       homeHtml = await prepareMirrorHtml(homeHtml, {
         outputDir: temporaryDir,
@@ -1110,7 +1125,7 @@ async function generateSite(siteId, options = {}) {
       const rawCategoryHtml = categoryMirrorContent
         ? restoreMirrorTopHtml(
           renderContentPage(categoryMirrorContent, templateSet.contentTemplate, categoryContext),
-          mirrorTopFallbackHtmls,
+          mirrorTopFallbacks,
         )
         : '';
       const categoryHtml = categoryMirrorContent
@@ -1141,7 +1156,7 @@ async function generateSite(siteId, options = {}) {
           && String(contentContext.content.sourceSnapshotHtml || '').trim()) {
           contentHtml = restoreMirrorTopHtml(
             contentHtml,
-            mirrorTopFallbackHtmls,
+            mirrorTopFallbacks,
           );
           contentHtml = await prepareMirrorHtml(contentHtml, {
             outputDir: temporaryDir,
@@ -1204,13 +1219,11 @@ async function buildContentPage(contentId, { allowDraft = false } = {}) {
         && String(item.sourceSnapshotHtml || '').trim()
       ))
       || null;
-    const mirrorTopFallbackHtmls = [
+    const mirrorTopFallbacks = mirrorTopFallbackHtmls(
       homepageMirrorContent?.sourceSnapshotHtml,
-      ...context.contents
-        .filter((item) => item.renderMode === 'mirror' && String(item.sourceSnapshotHtml || '').trim())
-        .map((item) => item.sourceSnapshotHtml),
-    ];
-    html = restoreMirrorTopHtml(html, mirrorTopFallbackHtmls);
+      context.contents,
+    );
+    html = restoreMirrorTopHtml(html, mirrorTopFallbacks);
     html = await prepareMirrorHtml(html, {
       outputDir,
       content: context.content,
