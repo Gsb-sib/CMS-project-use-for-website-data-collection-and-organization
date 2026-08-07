@@ -44,15 +44,17 @@
 }
 
 * { box-sizing: border-box; }
+html { color-scheme: light; background: var(--app-canvas); }
 html, body, #app { min-width: 320px; min-height: 100%; margin: 0; }
 body {
   background:
     radial-gradient(circle at 14% -8%, oklch(99% 0.018 82 / .8), transparent 28rem),
     linear-gradient(180deg, oklch(98.5% 0.004 100), var(--app-canvas) 22rem);
+  color-scheme: light;
   font-variant-numeric: tabular-nums;
   text-rendering: geometricPrecision;
 }
-button, input, select, textarea { font: inherit; }
+button, input, select, textarea { color-scheme: light; font: inherit; }
 
 .admin-shell { min-height: 100vh; }
 .admin-aside {

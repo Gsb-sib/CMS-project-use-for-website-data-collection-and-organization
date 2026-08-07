@@ -73,9 +73,9 @@
 }
 
 * { box-sizing: border-box; }
-html { min-height: 100%; scroll-behavior: smooth; }
-body { min-height: 100vh; margin: 0; background: var(--canvas); }
-button, input, select, textarea { font: inherit; }
+html { min-height: 100%; scroll-behavior: smooth; color-scheme: light; background-color: var(--color-canvas); }
+body { min-height: 100vh; margin: 0; background: var(--canvas); color-scheme: light; }
+button, input, select, textarea { color-scheme: light; font: inherit; }
 a { color: var(--primary); text-decoration-thickness: .08em; text-underline-offset: .18em; }
 code { padding: .16rem .38rem; border-radius: 5px; background: #edf1ee; color: #31564c; font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; overflow-wrap: anywhere; }
 

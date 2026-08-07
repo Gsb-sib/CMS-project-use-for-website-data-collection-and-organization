@@ -661,9 +661,17 @@ async function createApp() {
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-  app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
-  app.use('/public', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
-  app.use('/console', express.static(path.join(__dirname, '..', 'public', 'console'), { maxAge: '1h' }));
+  const publicStaticOptions = {
+    maxAge: '1h',
+    setHeaders(res, filePath) {
+      if (path.extname(filePath).toLowerCase() === '.html') {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  };
+  app.use(express.static(path.join(__dirname, '..', 'public'), publicStaticOptions));
+  app.use('/public', express.static(path.join(__dirname, '..', 'public'), publicStaticOptions));
+  app.use('/console', express.static(path.join(__dirname, '..', 'public', 'console'), publicStaticOptions));
   app.use('/uploads', express.static(config.uploadDir, { fallthrough: false, setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff') }));
   app.use((req, res, next) => {
     res.locals.currentPath = req.path;
